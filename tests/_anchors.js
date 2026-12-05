@@ -43,6 +43,16 @@ const ANCHORS = {
     expect: 1,
     note: '剥掉名字末尾的时间/局数（拆掉后「阿豪 8点」变「阿豪8点」）'
   },
+  nameTailSentencePunct: {
+    text: ' value = value.replace(/[!！?？~～。．.，,、;；…]+$/u, \'\');',
+    expect: 1,
+    note: '剥掉名字末尾的句末标点（拆掉后「面面。」变「面面.」，同一个人被算成两个人）'
+  },
+  roleBoundaryVocab: {
+    text: '(?:娱乐|技术|娱技|歌技|歌牌|派陪|派单|派歌牌|派歌技|审核)',
+    expect: 1,
+    note: '身份词边界词表（去掉「歌牌」后 @…（歌牌）会把括号和身份词留在名字里）'
+  },
   ctrlCPassInput: {
     text: 'if ((event.ctrlKey || event.metaKey) && !editableTarget',
     expect: 1,

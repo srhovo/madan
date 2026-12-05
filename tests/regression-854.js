@@ -160,6 +160,26 @@ async function checkExtraction(app) {
   ck('@「@Flora 来」→ Flora（英文名不被当平台前缀砍）', JSON.stringify(await ex('@Flora 来', 'at')) === '["Flora"]');
   ck('同一行两条拍一拍 → 李四 / 赵六', JSON.stringify(await ex('张三拍了拍李四，王五拍了拍赵六', 'pat')) === '["李四","赵六"]');
   ck('接龙「3、Vivi」→ Vivi', JSON.stringify(await ex('3、Vivi', 'chain')) === '["Vivi"]');
+
+  /* 【名字尾巴·句末标点】真实素材：拍一拍的昵称被引号包住，
+     粘贴/识别时常把句末的句号一起卷进来（"面面。" → 面面.）。
+     后果不是「难看」而是「多一个人」：它和同一段里的「面面」不相等，去重失效，
+     结算人数与金额跟着多算一份。 */
+  ck('拍一拍「面面。」→ 面面（句号不进名字）', JSON.stringify(await ex('我拍了拍"面面。"亲密度+1+1+1', 'pat')) === '["面面"]');
+  ck('拍一拍「小夕，」→ 小夕（逗号同理）', JSON.stringify(await ex('我拍了拍"小夕，"说想你', 'pat')) === '["小夕"]');
+  ck('同一段里「面面。」与「面面」只算一个人',
+    JSON.stringify(await ex('我拍了拍"面面。"亲密度+1+1+1\n我拍了拍“面面:"亲密度1+1+1', 'pat')) === '["面面"]');
+  ck('名字中间的点要保留：「A.B」不被削成 A', JSON.stringify(await ex('我拍了拍"A.B"说你好', 'pat')) === '["A.B"]');
+
+  /* 【身份词·歌牌】真实素材：@ 后面最常见的形态是「昵称(身份)」，
+     身份词表里有娱乐/技术/派陪…却没有「歌牌」，于是括号连着身份词一起留在名字里。
+     弯月（歌牌）→「弯月(歌牌)」：多出来的人名会进老板记忆/单价记忆，对不上同一个人。 */
+  ck('@「佳琪(派陪歌牌) + 弯月（歌牌）」→ 佳琪 / 弯月',
+    JSON.stringify(await ex('@𝑺𝒆𝒆.佳琪(派陪歌牌) @𝑺𝒆𝒆.弯月（歌牌）', 'at')) === '["佳琪","弯月"]');
+  ck('拍一拍「See.弯月（歌牌）」→ 弯月（同一套身份词三模式通用）',
+    JSON.stringify(await ex('我拍了拍"See.弯月（歌牌）"的小脑袋', 'pat')) === '["弯月"]');
+  ck('「(上班版)」不是身份词，括号里是名字的一部分要保留',
+    JSON.stringify(await ex('@See.弯月(上班版)', 'at')) === '["弯月(上班版)"]');
 }
 
 /* ─────────────── ④ 排除词 / 快捷键 / 清空复位 ─────────────── */
@@ -451,6 +471,16 @@ async function expectRed(name, mutate, run) {
   await expectRed(
     '剥掉名字末尾的时间',
     html => html.replace(A.stripTrailingTimeToken.text, ' stripTrailingTimeToken(value) {\n return value;\n const text = String(value ?? \'\');'),
+    async a => { await checkExtraction(a); }
+  );
+  await expectRed(
+    '剥掉名字末尾的句末标点',
+    html => html.replace(A.nameTailSentencePunct.text, ' if (false) value = value;'),
+    async a => { await checkExtraction(a); }
+  );
+  await expectRed(
+    '身份词「歌牌」进边界',
+    html => html.replace(A.roleBoundaryVocab.text, '(?:娱乐|技术|娱技|歌技|派陪|派单|派歌技|审核)'),
     async a => { await checkExtraction(a); }
   );
   await expectRed(

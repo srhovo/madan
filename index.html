@@ -5029,6 +5029,14 @@ class InlineChunkLoader {
  value = value.replace(/[!！?？~～]+$/g, '');
  value = value.replace(/\s+/g, ' ').trim();
  value = NameTextUtils.compactExtractName(value);
+ /* 【修复·名字尾巴句号】句末标点不是名字的一部分。
+    实测：拍一拍「我拍了拍"面面。"亲密度+1+1+1」里，引号内的句号被当成昵称的一部分，
+    输出「面面.」，与同一个人前面的「面面」不相等 —— 去重失效，名单多出一个人，
+    结算人数和金额跟着多算一份。
+    只剥「整串末尾」的断句标点，不动中间：See.冷月 / o.0 / A.B 这类名字里的点必须保留；
+    放在 compactExtractName 之后做，顺带覆盖「名字 + 空格 + 句号」这种粘贴残留，
+    也一次清掉「小夕!。」这种标点叠着来的尾巴（单独再剥一次，不依赖上面那条的顺序）。 */
+ value = value.replace(/[!！?？~～。．.，,、;；…]+$/u, '');
  return value;
  }
  static cleanName(name) {
@@ -5746,7 +5754,11 @@ class InlineChunkLoader {
  }
 
  roleBoundaryModelRe() {
- return /(\(|（)?(?:娱乐|技术|娱技|歌技|派陪|派单|审核|派歌技)(\)|）)?/iu;
+ /* 【修复·歌牌】「歌牌」是身份词，但不在名单里，于是只剥掉了「派陪」那一截：
+    @See.弯月（歌牌）→「弯月(歌牌)」——括号连身份词一起留在了名字里。
+    这里按同一规则补进名单；「派歌牌」放在「歌牌」前面，避免从「派」字后只剩半截。
+    只影响「从哪里切开」，不加新名字：切出来的主体仍要过 decidePlayableName 的评分。 */
+ return /(\(|（)?(?:娱乐|技术|娱技|歌技|歌牌|派陪|派单|派歌牌|派歌技|审核)(\)|）)?/iu;
  }
 
  stripExtractPlatformPrefix(value) {
