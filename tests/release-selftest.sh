@@ -109,7 +109,7 @@ echo "── N2. 版本号倒退 ───────────────�
 D="$SANDBOX/n2"; make_clone "$D"
 OUT="$(run_release "$D" "8.3.20" --notes "x" --dry-run)"; RC=$?
 if [ $RC -ne 0 ] && echo "$OUT" | grep -qE "递增|倒退|不大于"; then
-  ok "拒绝版本号倒退 8.3.35 → 8.3.20"
+  ok "拒绝版本号倒退 $CUR → 8.3.20"
 else
   bad "未拒绝版本号倒退（rc=$RC）"; echo "$OUT" | tail -5
 fi
@@ -182,6 +182,7 @@ FAKE
 B_IDX="$(sha256sum "$D/index.html" | cut -d' ' -f1)"
 B_VJ="$(sha256sum "$D/version.json" | cut -d' ' -f1)"
 B_CL="$(sha256sum "$D/CHANGELOG.md" | cut -d' ' -f1)"
+B_EXTRA="$(cd "$D" && sha256sum README.md package-lock.json)"
 B_PKG="$(sha256sum "$D/package.json" | cut -d' ' -f1)"
 
 # 正式模式（非 dry-run），这样才会真的改文件，才能检验回滚
@@ -202,11 +203,13 @@ fi
 A_IDX="$(sha256sum "$D/index.html" | cut -d' ' -f1)"
 A_VJ="$(sha256sum "$D/version.json" | cut -d' ' -f1)"
 A_CL="$(sha256sum "$D/CHANGELOG.md" | cut -d' ' -f1)"
+A_EXTRA="$(cd "$D" && sha256sum README.md package-lock.json)"
 A_PKG="$(sha256sum "$D/package.json" | cut -d' ' -f1)"
 
 [ "$A_IDX" = "$B_IDX" ] && ok "index.html 逐字节还原"      || bad "index.html 未还原"
 [ "$A_VJ"  = "$B_VJ"  ] && ok "version.json 逐字节还原"    || bad "version.json 未还原"
 [ "$A_CL"  = "$B_CL"  ] && ok "CHANGELOG.md 逐字节还原"    || bad "CHANGELOG.md 未还原"
+[ "$A_EXTRA" = "$B_EXTRA" ] && ok "README 和依赖锁文件逐字节还原" || bad "文档或依赖锁文件未还原"
 [ "$A_PKG" = "$B_PKG" ] && ok "package.json 逐字节还原"    || bad "package.json 未还原"
 
 if [ -f "$D/madan-$NEXT.zip" ]; then

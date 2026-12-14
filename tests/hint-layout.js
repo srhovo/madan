@@ -58,7 +58,8 @@ async function launch() {
   const pw = PW || { chromium: null };
   if (!pw.chromium) throw new Error('playwright-core 不可用');
   const opts = { args: ['--no-sandbox', '--disable-dev-shm-usage'] };
-  if (fs.existsSync('/usr/bin/chromium')) opts.executablePath = '/usr/bin/chromium';
+  if (process.env.CHROME_PATH) opts.executablePath = process.env.CHROME_PATH;
+  else if (fs.existsSync('/usr/bin/chromium')) opts.executablePath = '/usr/bin/chromium';
   return pw.chromium.launch(opts);
 }
 

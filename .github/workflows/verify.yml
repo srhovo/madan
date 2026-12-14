@@ -27,7 +27,7 @@ permissions:
 
 jobs:
   verify:
-    name: 30 套防线
+    name: 代码与 OTA 发布校验
     # 显式锁定，避免 "latest" 漂移造成与开发机不一致的假红
     runs-on: ubuntu-24.04
     timeout-minutes: 15

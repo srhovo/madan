@@ -28,9 +28,10 @@
 - 每个库支持：
   - **精确单价**：按服务类型直接设定单价
   - **区间规则**：按段位 / 星数 / 名次自动匹配单价，带冲突检测
-  - **备注触发加价**：备注里出现关键词自动加金额，可叠加多条规则
+  - **加价**：在加价框填写数字、触发词或临时加价。备注只记录文字，未入库服务也能加价。
   - **礼物名称记忆**：输入礼物名自动联想对应金额
 - 旧版单价记忆可自动迁移到新价格库
+- 当前库始终参与查价。合并查价时，不同 ID 的同名加价规则可同时命中。例如原价 100 元、2 局，两库每局分别加 10 和 20 元，合计 160 元。只需一次加价时，可仅使用目标库或填写本单数字加价。
 
 ### 老板记忆
 - 自动记忆常用老板昵称、派单、折扣
@@ -48,7 +49,7 @@
 ### 历史与备份
 - 自动保存最近 10 条订单，支持一键回填再编辑
 - 支持导出 / 导入 JSON 备份，方便换设备迁移
-- 所有数据保存在浏览器本地，不上传任何服务器
+- 订单、名单、价格库等业务数据保存在本地。匿名使用统计的范围见下文。
 
 ## 使用方法
 
@@ -136,14 +137,12 @@ webView.loadUrl("file:///android_asset/index.html")
 │                       #    改完请运行 node tools/sync-root-scripts.js 同步内联副本
 ├── analytics.js        # 匿名使用统计（纯 Web API，失败静默降级）
 │                       # ⚠️ 同上：本文件是源文件，改动后须同步内联副本
+├── src/engines/        # 结算引擎源码，按原位置拼回同一脚本
 ├── src/chunks/         # 懒加载 chunk 的【源文件】（8.3.34 起为唯一可读之处，A4）
 │   ├── dataPortability.js                             # 数据备份/导入 Feature（约 1118 行）
 │   └── durationCalculator.js                          # 时长计算器 Feature（约 273 行）
 │                       # ⚠️ index.html 里的 __INLINE_CHUNKS_RAW__ 由本目录生成，
 │                       #    改完请运行 node tools/build-inline-chunks.js
-├── tools/              # 源码 → 产物 的生成/校验脚本（无构建链，按需手动跑）
-│   ├── build-inline-chunks.js                         # src/chunks/*.js → index.html 字符串
-│   └── sync-root-scripts.js                           # update-checker/analytics → 内联副本
 ├── test-engine.js      # 引擎单元测试（Node 隔离运行，L3 核心回归，126 项）
 ├── tests/              # 全链路测试资产
 │   ├── 码单器8.3_AI可运行全链路测试脚本_8.3架构版.py                                   # 主入口：五段式全链路
@@ -162,8 +161,11 @@ webView.loadUrl("file:///android_asset/index.html")
 │   ├── regression-854.js                              # 8.3.54 回归（单价/记忆/提取/复位，含反向验证）
 │   ├── xss-import.js                                  # 导入恶意备份 → 历史渲染 XSS（含反向验证）
 │   ├── ui-adaptive.js                                 # 界面可用性与平板自适应（字号/对比度/命中区/列数）
-│   └── run-all.sh                                     # 统一测试入口（30 套防线一次跑完）
+│   ├── preview-boundaries.js    # 同步预览、人数提示、价格库拒写恢复
+│   ├── settlement-build.js     # 结算引擎同步与生成边界
+│   └── run-all.sh                                     # 统一测试入口（全部防线一次跑完）
 ├── tools/             # 开发工具（非运行时依赖，不参与 index.html）
+│   ├── sync-settlement.js      # src/engines/ProjectSettlementEngine.js → index.html
 │   ├── set-version.js                                 # 版本号落点改写器（发版用）
 │   ├── release.sh                                     # 一键发布（改版本号→打包→写清单→跑防线）
 │   ├── build-inline-chunks.js                         # src/chunks/*.js → __INLINE_CHUNKS_RAW__
@@ -176,27 +178,22 @@ webView.loadUrl("file:///android_asset/index.html")
 ├── functions/          # Cloudflare Pages Functions（服务端）
 │   ├── api/track.js    # POST /api/track 事件收集
 │   └── dashboard.js    # GET /dashboard 统计仪表盘
-├── memex/              # Club 记忆库数据
-│   ├── index.json      # Club 清单
-│   └── <Club名>club.json
-├── BingSiteAuth.xml    # Bing 站长验证
-├── robots.txt          # 搜索引擎爬虫指引
-└── sitemap.xml         # 站点地图
+└── memex/              # Club 记忆库数据
+    ├── index.json      # Club 清单
+    └── <Club名>club.json
 ```
 
 > `madan-<版本>.zip` 由 Cloudflare Pages 从仓库根目录直出，`version.json` 的 `url`
 > 指向该文件。**绝不能删除当前版本对应的 zip** —— 删了会让已安装设备的 OTA 下载 404。
 >
-> 保留策略：仓库只保留**当前版本与上一版本**的包（8.3.44 起清理了 8.3.23~8.3.42，仅留 8.3.36 与 8.3.44）。
-> 旧包对已升级的设备无用（OTA 只会拉 version.json 指向的那一个），囤积只会让仓库变重。
-> 上一版本保留一份，是为了万一新版本出问题时能快速回退 `version.json` 指向。
+> 发布时保留旧包，便于按版本核查与恢复。已升级的客户端只接受更高版本，切回旧清单不能让设备自动降级。
 
 ## 测试
 
 ```bash
 npm ci                             # JS 侧测试需要（锁定 jsdom 版本；不要用 npm install 裸装）
 
-# 推荐：统一入口，一次跑完全部 30 套防线
+# 推荐：统一入口，一次跑完全部防线
 bash tests/run-all.sh              # 全量（含约 4 分钟变异测试）
 bash tests/run-all.sh --fast       # 日常提交：跳过变异测试
 bash tests/run-all.sh --fast --require-package   # CI / 发版：缺包即判失败
@@ -221,6 +218,8 @@ node tests/ota-e2e.js              # 真实包 + 真实 version.json 端到端�
 node tests/inline-integrity.js     # 内联副本与 .js 源文件是否同步
 
 # 源码/产物一致性（8.3.34 A4 新增）
+node tools/sync-settlement.js --check       # 修改 src/engines/ProjectSettlementEngine.js 后用 --write 同步
+node tests/preview-boundaries.js            # 预览、人数显示和价格库故障恢复
 node tools/build-inline-chunks.js --check   # src/chunks/*.js ↔ __INLINE_CHUNKS_RAW__
 node tools/sync-root-scripts.js --check     # update-checker/analytics ↔ 内联副本
 node tests/arch-snapshot.js                 # 架构边界快照（防隐式动态挂载回归）
@@ -302,12 +301,12 @@ node tools/css-diff-check.js <改动前.html> <改动后.html>
 
 ## 版本
 
-当前版本：`8.4.5`
+当前版本：`8.4.51`
 
 版本规则：第三位用于内部修订；第二位在整体达到预期、无已知阻断并确认可交付后晋升。
 
 版本号的**参与代码**落点只有 2 处（`index.html` 的 `<title>` 与 `APP_VERSION`），
-另有 2 处跟随项（`package.json` 的 `version`、本文件上方的「当前版本」）。
+跟随项包括 `package.json`、`package-lock.json` 的顶层与根包版本，以及本文件的「当前版本」。依赖版本独立管理。
 发版时由 `tools/set-version.js` 一并同步，**不要手改**：
 
 ```bash

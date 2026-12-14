@@ -329,7 +329,8 @@ const RULES = [
     console.log('    · 跳过：本机没有 playwright-core（CI 环境正常如此）');
   } else {
     const launchOpts = { args: ['--no-sandbox', '--disable-dev-shm-usage'] };
-    if (fs.existsSync('/usr/bin/chromium')) launchOpts.executablePath = '/usr/bin/chromium';
+    if (process.env.CHROME_PATH) launchOpts.executablePath = process.env.CHROME_PATH;
+    else if (fs.existsSync('/usr/bin/chromium')) launchOpts.executablePath = '/usr/bin/chromium';
     let browser = null;
     try {
       browser = await PW.chromium.launch(launchOpts);
@@ -486,7 +487,7 @@ const RULES = [
       // 只有「本机确实没有浏览器二进制」才允许跳过；其余（URL 无效、页面崩溃、
       // 断言执行期异常）都必须变红，否则就是假绿。
       const noBinary = /Executable doesn'?t exist|is not found at|ENOENT.*(chrome|chromium)|Cannot find (chrome|chromium)/i.test(msg);
-      if (noBinary) {
+      if (noBinary && !process.env.CHROME_PATH) {
         console.log('    · 跳过：本机没有可用的 Chromium 可执行文件');
       } else {
         check('真实浏览器实测能跑起来（失败不允许静默跳过）', false, msg.split('\n')[0]);

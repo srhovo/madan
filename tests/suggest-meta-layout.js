@@ -48,7 +48,7 @@ const ck = (name, cond, extra) => {
 };
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--no-sandbox'] });
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/chromium', args: ['--no-sandbox'] });
   console.log('═════ 候选说明行 · 真实渲染检查（Chromium）═════\n');
 
   let bracketOkAll = true, capOkAll = true, noOverAll = true;

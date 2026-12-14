@@ -31,7 +31,7 @@
 #   选填   --no-package         只改版本号不出包（应急；OTA 不会更新）
 #   选填   -h | --help
 #
-# 本脚本**不执行任何 git 命令**。
+# 本脚本仅查询 git 状态和历史，不自动提交或推送。
 # push 会触发 Cloudflare Pages 自动构建、直接推送到用户设备，属于不可逆的对外动作，
 # 因此保留为人工的最后一道确认（脚本结束时会打印该执行的 git 命令）。
 #
@@ -46,11 +46,12 @@ HTML="index.html"
 VJ="version.json"
 CL="CHANGELOG.md"
 PKG="package.json"
+LOCK="package-lock.json"
 RM="README.md"
 # 发版过程中会被改写的文件：失败必须能整体回滚
 # README.md 也在此列 —— set-version.js 会同步里面的「当前版本」，
 # 漏了它就会出现「回滚后 README 停在新版本、其余文件退回旧版本」的半发布状态。
-MANAGED=("$HTML" "$VJ" "$CL" "$PKG" "$RM")
+MANAGED=("$HTML" "$VJ" "$CL" "$PKG" "$LOCK" "$RM")
 
 # ── 参数解析 ────────────────────────────────────────────────────────
 VER=""
@@ -349,7 +350,7 @@ else
   ok "已备份 ${MANAGED[*]} → $BACKUP"
 fi
 
-# ── 3. 改写版本号（只动 2 处）───────────────────────────────────────
+# ── 3. 改写页面版本和项目元数据───────────────────────────────────────
 step "改写版本号（工具强制：每条落点必须恰好命中 1 次）"
 
 if [ $DRY_RUN -eq 1 ]; then
@@ -368,6 +369,7 @@ if [ $DRY_RUN -eq 0 ]; then
     echo "    （本脚本不自动同步：源码与产物的同步是开发动作，不应藏在发版脚本里）"
     die "根级脚本内联副本与源文件不一致 —— 请先运行 node tools/sync-root-scripts.js"
   fi
+  node tools/sync-settlement.js --check || die "结算引擎与内联副本不一致"
   if node tools/build-inline-chunks.js --check >/dev/null 2>&1; then
     ok "内联 chunk 源码一致"
   else
@@ -478,9 +480,10 @@ step "运行全套防线"
 if [ $DRY_RUN -eq 1 ]; then
   info "演练模式：跳过测试（正式发版会跑 bash tests/run-all.sh --require-package）"
 else
-  info "tools 一致性三连（set-version / sync-root-scripts / build-inline-chunks）"
+  info "版本与内联源码一致性检查"
   node tools/set-version.js --check >/dev/null && ok "版本号落点一致"
   node tools/sync-root-scripts.js --check >/dev/null && ok "根级脚本内联一致"
+  node tools/sync-settlement.js --check || die "结算引擎与内联副本不一致"
   node tools/build-inline-chunks.js --check >/dev/null && ok "内联 chunk 一致"
 
   # --release-flow 告诉防线：当前处于发版流程中，zip 刚生成、尚未 git add

@@ -11,7 +11,7 @@
  * 真正参与代码的只有两处：
  *   1. <title>码单器8.3.x</title>          （浏览器标签 / 分享预览）
  *   2. const APP_VERSION = '8.3.x';        （运行时唯一真源）
- * 另有第三处「跟随项」：
+ * 跟随项包含 package-lock.json 顶层和 packages[""] 的项目版本，依赖条目保持不动。
  *   3. package.json 的 version 字段        （不参与运行时，但需与产品版本同步，
  *                                          免得日后看依赖清单误判项目停在哪一版）
  * 以及第四处「文档项」：
@@ -42,6 +42,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const HTML_PATH = path.join(ROOT, 'index.html');
 const PKG_PATH = path.join(ROOT, 'package.json');
+const LOCK_PATH = path.join(ROOT, 'package-lock.json');
 const README_PATH = path.join(ROOT, 'README.md');
 
 const argv = process.argv.slice(2);
@@ -188,6 +189,13 @@ function main() {
   const html = fs.readFileSync(HTML_PATH, 'utf8');
   const pkgRaw = fs.existsSync(PKG_PATH) ? fs.readFileSync(PKG_PATH, 'utf8') : null;
   const src = { html, pkg: pkgRaw };
+  const lock = JSON.parse(fs.readFileSync(LOCK_PATH, 'utf8'));
+  const rootPackage = lock.packages?.[''];
+  if (typeof lock.version !== 'string' || typeof rootPackage?.version !== 'string') {
+    throw new Error('package-lock.json 缺少项目版本，拒绝写入');
+  }
+  const lockVersions = [lock.version, rootPackage.version];
+  console.log('  · 当前 package-lock.json 项目版本 ' + lockVersions.join(' / '));
 
   // 逐条规则统计命中数：必须恰好 1 次
   for (const rule of RULES) {
@@ -242,9 +250,9 @@ function main() {
   }
 
   if (CHECK_ONLY) {
-    const vals = [...new Set(cur)];
+    const vals = [...new Set([...cur, ...lockVersions])];
     const same = vals.length === 1;
-    console.log(`  ${same ? '✓' : '✗'} 各落点一致${same ? `（${vals[0]}）` : `（不一致：${cur.join(' / ')}）`}`);
+    console.log(`  ${same ? '✓' : '✗'} 各落点一致${same ? `（${vals[0]}）` : `（不一致：${[...cur, ...lockVersions].join(' / ')}）`}`);
     if (!same) fail++;
     // README 不一致只警告：它是文档，不是运行时真源
     if (rm && rm[2] !== vals[0]) {
@@ -258,7 +266,8 @@ function main() {
   // 会出现「三个强制落点已一致 → 整个函数返回 → README 永远不被同步」的漏洞。
   // （这不是假设，是首次实现时真踩到的：调用后 README 仍停在 8.3.33。）
   const readmeNeedsFix = readmeRaw !== null && rm !== null && rm[2] !== TARGET;
-  if (!readmeNeedsFix && cur.every((v) => v === TARGET)) {
+  const lockNeedsFix = lockVersions.some(v => v !== TARGET);
+  if (!readmeNeedsFix && !lockNeedsFix && cur.every((v) => v === TARGET)) {
     console.log(`  · 各落点已是 ${TARGET}，无需改动`);
     console.log('\n=== 已一致 ===');
     return;
@@ -290,11 +299,16 @@ function main() {
     nextReadme = readmeRaw.replace(README_RULE.re, README_RULE.rebuild(rm, TARGET));
   }
 
+  if (lockNeedsFix) console.log('  · package-lock.json 两处项目版本同步至 ' + TARGET);
   if (DRY_RUN) {
     console.log('\n=== 演练结束（未写入）===');
     return;
   }
 
+  if (lockNeedsFix) {
+    lock.version = rootPackage.version = TARGET;
+    fs.writeFileSync(LOCK_PATH, JSON.stringify(lock, null, 2) + '\n', 'utf8');
+  }
   fs.writeFileSync(HTML_PATH, next.html, 'utf8');
   if (pkgRaw !== null) fs.writeFileSync(PKG_PATH, next.pkg, 'utf8');
   if (nextReadme !== null && nextReadme !== readmeRaw) fs.writeFileSync(README_PATH, nextReadme, 'utf8');
@@ -316,7 +330,8 @@ function main() {
     }
   }
 
-  const ok = vals.every((v) => v === TARGET);
+  const savedLock = JSON.parse(fs.readFileSync(LOCK_PATH, 'utf8'));
+  const ok = [...vals, savedLock.version, savedLock.packages?.['']?.version].every(v => v === TARGET);
   console.log('\n' + (ok ? '=== 已写入 ' + TARGET + ' ===' : '=== 失败 1 项 ==='));
   process.exit(ok ? 0 : 1);
 }

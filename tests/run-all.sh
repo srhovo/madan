@@ -10,7 +10,7 @@
 #   bash tests/run-all.sh --require-package # 当前版本没有对应 zip 即判失败（CI/发版用）
 #   bash tests/run-all.sh --release-flow   # 发版流程中调用：允许「zip 刚生成尚未 git add」
 #
-# 可用 --only 值: engine | chunk | inline | rootsync | arch | chain | dom | combo | fullchain | mutate | giftcombo | package | otaguard | version | alias | aliasui | historyrefill | hints | giftqty | hintlayout | giftfill | giftfillui | multilibrary | metalayout | ruleid | seasonpair | reg854 | amountprop | xss | uiadapt | anchors
+# 可用 --only 值: engine | chunk | inline | rootsync | settlement | preview | arch | chain | dom | combo | fullchain | mutate | giftcombo | package | otaguard | version | alias | aliasui | historyrefill | hints | giftqty | hintlayout | giftfill | giftfillui | multilibrary | metalayout | ruleid | seasonpair | reg854 | amountprop | xss | uiadapt | anchors
 #
 # 退出码: 0 全通过 / 1 有套件失败
 set -u
@@ -108,6 +108,20 @@ if ! should_skip chunk; then
   root_out=$(node tools/sync-root-scripts.js --check 2>&1)
   root_rc=$?
   run_suite rootsync "根级脚本内联同步" $root_rc "$(echo "$root_out" | grep -oE '一致|不一致 [0-9]+ 项' | tail -1)"
+fi
+
+if ! should_skip settlement; then
+  out=$(node tools/sync-settlement.js --check 2>&1 && node tests/settlement-build.js 2>&1)
+  rc=$?
+  echo "$out" | tail -8
+  run_suite settlement "结算引擎与生成边界" $rc "$(echo "$out" | tail -1)"
+fi
+
+if ! should_skip preview; then
+  out=$(node tests/preview-boundaries.js "$HTML" 2>&1)
+  rc=$?
+  echo "$out" | tail -12
+  run_suite preview "同步预览、人数提示与价格库写入失败" $rc "$(echo "$out" | tail -1)"
 fi
 
 # ── 3. 架构边界快照（A3 遗留防线）─────────────────────────────────

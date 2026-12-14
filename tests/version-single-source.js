@@ -138,6 +138,12 @@ if (fs.existsSync(PKG)) {
   }
 }
 
+// 只核对本项目的版本。任何依赖自己的版本号都不应跟随应用发版。
+const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8'));
+const lockOK = lock.version === constV && lock.packages?.['']?.version === constV;
+console.log('  ' + (lockOK ? '✓' : '✗') + ' package-lock.json 的两处项目版本与 APP_VERSION 一致');
+if (!lockOK) fail++;
+
 // 顺带校验 version.json 与 APP_VERSION 一致（发布物与代码对齐）
 const vjPath = path.join(ROOT, 'version.json');
 /*

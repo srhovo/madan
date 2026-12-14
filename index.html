@@ -4,7 +4,7 @@
  <!-- 主要结构：顶部说明区 / 输入与提取区 / 订单结果区 / 历史记录区 / 老板与单价记忆库 / 数据备份迁移 -->
  <meta charset="UTF-8">
  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
- <title>码单器8.4.5</title>
+ <title>码单器8.4.51</title>
  <style>
  :root {
  /* 颜色变量 */
@@ -4785,7 +4785,7 @@ html body #typeSuggestList[data-suggestion-owner="surcharge"] {display:none!impo
 
 
  <script>
-const APP_VERSION = '8.4.5';
+const APP_VERSION = '8.4.51';
 // Release note: 8.3.52 修复「导入下次见club后，切到默认价格表等其它库时，下次见价格表整体消失」——赛季配对不再因当前库是第三方而整对隐藏，并按折叠态/展开态各自给出展开与收起入口。
 // Release note: 8.3.51 修复「已在查价范围内的项目被重复保存 / 跨库复制」——现在只保存真正的新项目；顺带修掉 6 处元素路径写错导致「单项目 + 手输单价」保存链路失效的问题。
 //   ①【新增·赛季切换】有些团同一个项目有两套价（赛季初 / 常驻）。做法是**两个各自独立的价格库**，
@@ -12208,6 +12208,11 @@ class EventDelegationFeature extends FeatureBase {
  // ============================================
  // 订单流程边界 - 预览 / 提交 / 复制 / 结果清理
  // ============================================
+ // 仅用于纯文本结果节点。保留每次就绪检查与复制重试判断，避免相同文本替换已有节点。
+ function setOrderOutputText(node, text) {
+   if (node && node.textContent !== text) node.textContent = text;
+ }
+
  class OrderFlowFeature {
  constructor(app) { this.app = app; }
 
@@ -12270,7 +12275,10 @@ class EventDelegationFeature extends FeatureBase {
  try {
  if (!this.getGenerationReadiness().ready) return false;
  // 编辑中的折数只解析，不向输入框写回规范化的值。
- const context = this.buildCalculationContext({ preview: true });
+ // 仅覆盖同步预览读取。无效输入已返回，正式生成和结果写回不进入快照。
+ const context = this.app.priceLibraryStore.runWithNormalizedSnapshot(
+   this.app.priceLibraries, () => this.buildCalculationContext({ preview: true })
+ );
  if (context.surchargeError) return false;
  const result = OrderEngine.computeCalculationResult(context);
  const finalNote = OrderEngine.buildOrderNote(context.noteDisplayBase ?? context.noteRaw, context.discountInput, context.discountOverlayInput, context.currentMode);
@@ -12543,11 +12551,11 @@ class EventDelegationFeature extends FeatureBase {
  renderCalculationOutput(context, result, finalNote) {
  const { app } = this;
  const format = value => app.formatNumber(value);
- app.el.discountedPrice.textContent = format(result.discountedPrice);
- app.el.groupCommission.textContent = format(result.groupCommission);
- app.el.platformCommission.textContent = format(result.platformCommission);
- app.el.earnings.textContent = format(result.earnings);
- app.el.orderOutput.textContent = OrderEngine.buildOrderText(context, result, finalNote);
+ setOrderOutputText(app.el.discountedPrice, format(result.discountedPrice));
+ setOrderOutputText(app.el.groupCommission, format(result.groupCommission));
+ setOrderOutputText(app.el.platformCommission, format(result.platformCommission));
+ setOrderOutputText(app.el.earnings, format(result.earnings));
+ setOrderOutputText(app.el.orderOutput, OrderEngine.buildOrderText(context, result, finalNote));
  this.syncPaySummary(context, result);
  }
 
@@ -12562,8 +12570,8 @@ class EventDelegationFeature extends FeatureBase {
    const bar = el.floatingMoreBtn;
    const totalNode = document.getElementById('dockTotal');
    const eachNode = document.getElementById('dockEach');
-   if (totalNode) totalNode.textContent = total;
-   if (eachNode) eachNode.textContent = each;
+   setOrderOutputText(totalNode, total);
+   setOrderOutputText(eachNode, each);
    if (bar) {
      bar.classList.toggle('is-priced', ready);
      bar.classList.toggle('wide-number', Math.max(total.length, each.length) > 7);
@@ -12572,20 +12580,20 @@ class EventDelegationFeature extends FeatureBase {
    const info = document.getElementById('payContext');
    if (info) {
      info.hidden = !count;
-     info.textContent = !count ? '' : count + ' 人' + (ready
+     setOrderOutputText(info, !count ? '' : count + ' 人' + (ready
        ? '　·　合计 ' + total + '　·　每人到手 ' + each
-       : '　·　待确认金额');
+       : '　·　待确认金额'));
    }
  }
 
  resetResults() {
  const { el } = this.app;
  this.syncPaySummary(null, null);
- el.discountedPrice.textContent = '-';
- el.groupCommission.textContent = '-';
- el.platformCommission.textContent = '-';
- el.earnings.textContent = '-';
- el.orderOutput.textContent = '填写有效总价后自动预览';
+ setOrderOutputText(el.discountedPrice, '-');
+ setOrderOutputText(el.groupCommission, '-');
+ setOrderOutputText(el.platformCommission, '-');
+ setOrderOutputText(el.earnings, '-');
+ setOrderOutputText(el.orderOutput, '填写有效总价后自动预览');
  }
  }
 
@@ -16748,10 +16756,9 @@ class SurchargeFeature {
 
  /* 【8.3.46】多库同用：查价时把各库的加价规则并集起来。
    与 getRules 的分工同 getActiveServiceRules：列表管理只看当前库，
-   结算查价看全部勾选的库。
-   去重与冲突判定仍旧交给 SurchargeRuleEngine.normalizeRules ——
-   它按规则名去重，同名规则（不同库各有一条）会合并成一条，
-   避免「同一个加价被叠加两次」把钱算多。 */
+   结算时查当前库以及其他勾选的库。
+   SurchargeRuleEngine.normalizeRules 按规则 ID 去重。不同 ID 的规则
+   即使名称和触发词相同，也可能同时匹配并累加，不能按普通项目的优先级推断。 */
  getLookupRules(data = this.priceLibraries) {
  const merged = this.priceLibraryStore.getMergedLibraries(data);
  if (!merged.length) return [];
@@ -17281,10 +17288,9 @@ class SurchargeFeature {
      row.replaceChildren(...nodes);
    }
    const fmt = n => ProjectSettlementEngine.formatNumber(n);
-   let message;
-   if (!result.ok) message = result.errors[0].message;
-   else if (result.unmatched) message='没有匹配的加价规则。留空只写入备注。';
-   else if (result.archive && !result.triggered) message='保留旧单金额，未额外加价。';
+   if (!result.ok) status.textContent = result.errors[0].message;
+   else if (result.unmatched) status.textContent = '没有匹配的加价规则。留空只写入备注。';
+   else if (result.archive && !result.triggered) status.textContent = '保留旧单金额，未额外加价。';
    else {
      const detail = result.applications.map(a => {
        const count = a.quantity ?? result.projects[a.projectIndex]?.billingQuantity;
@@ -17294,10 +17300,13 @@ class SurchargeFeature {
      const total = result.aggregate.totalPrice;
      const base = result.manual ? result.base : result.projects.reduce((sum,p) => sum + ProjectSettlementEngine.roundThree(p.baseUnitPrice * ProjectSettlementEngine.parseQuantity(p.quantityRaw,p.quantityMode).calculationQuantity),0);
      const people = String(this.el.inputs.peiPei?.value || '').trim().split(/[\s,，、]+/).filter(Boolean).length;
-     const prefix = people > 1 ? '每人折前' : '折前';
-     message = (result.archive ? '沿用原单加价　' : '') + detail + '\n原价 ' + fmt(base) + ' ＋ 加价 ' + fmt(ProjectSettlementEngine.roundThree(total-base)) + ' ＝ ' + prefix + ' ' + fmt(total) + ' 元';
+     // 人数只影响说明。单独更新前缀，保留金额、范围按钮和草稿缓存。
+     const prefix = document.createElement('span');
+     prefix.id = 'feePricePrefix';
+     prefix.textContent = people > 1 ? '每人折前' : '折前';
+     const detailText = (result.archive ? '沿用原单加价　' : '') + detail + '\n原价 ' + fmt(base) + ' ＋ 加价 ' + fmt(ProjectSettlementEngine.roundThree(total-base)) + ' ＝ ';
+     status.replaceChildren(detailText, prefix, ' ' + fmt(total) + ' 元');
    }
-   status.textContent=message;
    status.classList.add('show', !result.ok ? 'error' : result.unmatched ? 'pending-fee' : 'success');
  }
 
@@ -19167,6 +19176,11 @@ class PriceMemoryFeature extends FeatureBase {
  const peiPeiList = value ? value.split(/[\s,，、]+/).filter(name => name) : [];
  this.app.peiPeiCount = peiPeiList.length;
  this.app.isMultiMode = this.app.peiPeiCount > 1;
+ const feePrefix = document.getElementById('feePricePrefix');
+ if (feePrefix) {
+   const text = this.app.isMultiMode ? '每人折前' : '折前';
+   if (feePrefix.textContent !== text) feePrefix.textContent = text;
+ }
 
  const showCount = this.app.peiPeiCount > 0;
  const people = document.getElementById('totalPeople');
@@ -21164,8 +21178,9 @@ class AutoPriceFeature extends FeatureBase {
    if (this.syncing || Number(this.app.currentMode)!==1 || this.projects.length || this._expressionActive) return;
    const total = this.getElement('totalPrice').value;
    const owned = this.fieldProvenance?.isOwnedBy('totalPrice',['standaloneFeeBase'],total);
-   if (!owned && !this.surchargeFeature?.feeKind()?.enabled) return;
+   // 手填原价不由自动单价接管，先判归属，避免为此再查一次加价库。
    if (total && !owned && !this.fieldProvenance?.isOwnedBy('totalPrice',['projectAggregate'],total)) return;
+   if (!owned && !this.surchargeFeature?.feeKind()?.enabled) return;
    const input = this.getDraftInputs();
    if (input.serviceRaw && input.quantityRaw || /[+＋]/.test(input.serviceRaw) || ProjectExpressionEngine.looksLikeExpression(input.serviceRaw)) {
      if (owned) this.setTotalValue('', 'standaloneFeeBase');
@@ -21184,7 +21199,10 @@ class AutoPriceFeature extends FeatureBase {
  syncUI() {
  if (!this.getElement('totalPrice')) return false;
  this.syncStandaloneFeeBase();
- const snapshot = this.getDraftSnapshot({ render: true });
+ // 只复用草稿签名和报价读取。两侧的金额回填可能同步派发 input/change，须在作用域外。
+ const snapshot = this.app.priceLibraryStore.runWithNormalizedSnapshot(
+   this.app.priceLibraries, () => this.getDraftSnapshot({ render: true })
+ );
  if (snapshot.currentMode === 2) {
  this.setNote('');
  this.setDurationNote('');
