@@ -25,8 +25,10 @@ MUTATIONS = [
     ),
     (
         'C2 备注重新参与加价（回归 8.3.19 决策）',
-        "const combinedNote = surchargeText;",
-        "const combinedNote = (String(note ?? '') + ' ' + surchargeText).trim();",
+        # 8.4.5 的 feeKind 统一读取手填和结构化项目的加价。空加价已提前返回，
+        # apply 的 note 参数固定为空，故应在实际输入源混入备注，才能复现同一缺陷。
+        "const raw = String(this.el.inputs?.surcharge?.value || '').trim();",
+        "const raw = [this.el.inputs?.note?.value, this.el.inputs?.surcharge?.value].filter(Boolean).join(' ').trim();",
     ),
     # C3 原拟「把带加价的项目写回 orderProjects」。
     # 实测该变异**不改变任何行为**：resolveProjects 返回的 projects 在

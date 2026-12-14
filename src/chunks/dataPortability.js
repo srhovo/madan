@@ -912,17 +912,35 @@ window.DataPortabilityFeature = class {
  }
  }
 
- captureUndoSnapshot() {
- this.undoSnapshot = {
- enhancedNameExtractorData: this.app.enhancedExtractor.snapshotData(),
- /* 【8.3.56】快照要能回答三个问题：什么时候拍的、拍的时候有多少条订单/老板记录。
- 撤销前用它算出「这之后新增了多少」，让用户知道点下去会丢什么。 */
- createdAt: Date.now(),
- historyCount: Array.isArray(this.app.history) ? this.app.history.length : 0,
- bossCount: Array.isArray(this.app.bossMemory) ? this.app.bossMemory.length : 0
- };
- this.undoStateKeys.forEach(key => { this.undoSnapshot[key] = this.clone(this.app[key]); });
- this.refreshUndoAvailability();
+ // 导入、撤销、故障恢复只处理备份中实际涉及的模块。共用一个存储项的字段作为一组。
+ importKeys(modules) {
+   if (!modules) return ['enhancedNameExtractorData', ...this.undoStateKeys];
+   const keys = ['history','bossMemory','recentBosses','modeRatios'].filter(key => modules[key] != null);
+   if (modules.playableNames || modules.nameLearningData) keys.push('enhancedNameExtractorData');
+   if (modules.priceLibraries) keys.push('priceLibraries', 'priceMemory');
+   if (modules.lockedFields) keys.push('lockedPeiPei','lockedPaiDan','lockedBoss');
+   return keys;
+ }
+
+ snapshotValues(keys) {
+   const values = {};
+   for (const key of keys) {
+     values[key] = key === 'enhancedNameExtractorData' ? this.app.enhancedExtractor.snapshotData() : this.clone(this.app[key]);
+   }
+   return values;
+ }
+
+ undoFingerprint(keys) {
+   const saved = this.app.loadSharedData(Object.fromEntries(keys.map(key => [key,null])));
+   return JSON.stringify([this.snapshotValues(keys), saved]);
+ }
+
+ captureUndoSnapshot(modules) {
+   const keys = this.importKeys(modules);
+   this.undoSnapshot = {
+     ...this.snapshotValues(keys), keys, createdAt:Date.now(), after:this.undoFingerprint(keys)
+   };
+   this.refreshUndoAvailability();
  }
 
  /* 【8.3.56】快照年龄 / 是否过期 / 清空 / 刷新按钮状态。
@@ -966,26 +984,76 @@ window.DataPortabilityFeature = class {
  }
 
  restoreImportSnapshot(snapshot, { keepUndo = false } = {}) {
- if (!snapshot) return false;
- this.app.enhancedExtractor.data = this.clone(snapshot.enhancedNameExtractorData);
- this.app.enhancedExtractor.markLearningCollectionsDirty();
- this.undoStateKeys.forEach(key => { this.app[key] = this.clone(snapshot[key]); });
- const restored = this.refreshAfterImport();
- if (!keepUndo) this.clearUndoSnapshot();
- return restored;
+   if (!snapshot) return false;
+   try {
+     for (const key of snapshot.keys) {
+       if (key === 'enhancedNameExtractorData') {
+         this.app.enhancedExtractor.data = this.clone(snapshot[key]);
+         this.app.enhancedExtractor.markLearningCollectionsDirty();
+       } else this.app[key] = this.clone(snapshot[key]);
+     }
+     return this.refreshAfterImport(snapshot.keys);
+   } catch {
+     return false;
+   } finally {
+     if (!keepUndo) this.clearUndoSnapshot();
+   }
  }
 
- refreshAfterImport() {
- this.app.enhancedExtractor.markLearningCollectionsDirty();
- const results = [this.app.enhancedExtractor.saveData(), this.app.bossMemoryFeature.save(), this.app.savePriceMemory(), this.app.saveRecentBosses(), this.app.saveModeRatios(), this.app.saveLockedData(), this.app.historyFeature.save(), this.app.saveLayoutPrefs(), this.app.saveLayoutTemplates()];
- this.app.historyFeature.updateUI();
- this.app.bossMemoryFeature.refresh();
- this.app.extractionFeature?.resetSavedNamesRenderLimit?.();
- [() => this.app.inputFlowFeature?.applyLockedDataToUI?.(), () => this.app.layoutFeature?.applyLayoutVisibility?.(), () => this.app.extractionFeature?.updateSavedNamesList?.(), () => this.app.priceRuleEditorFeature?.updatePriceMemoryUI?.(), () => this.app.ratioFeature?.updateRatioCards?.(), () => this.app.ratioFeature?.updateModeButtonText?.(), () => this.app.updateModeIndicator?.(), () => this.app.inputFlowFeature?.updatePeiPeiCount?.(), () => this.app.bossMemoryFeature?.hideBossSuggestions?.()]
- .forEach(run => run());
- this.app.priceMemoryFeature?.resetPriceMemoryEditor?.({ clear: true });
- this.app.priceMemoryFeature?.refreshServicePriceMatchAfterLibraryChange?.();
- return results.every(result => result !== false);
+ refreshAfterImport(keys = this.importKeys()) {
+   const app = this.app;
+   const has = key => keys.includes(key);
+   const writes = [
+     ['enhancedNameExtractorData', () => { app.enhancedExtractor.markLearningCollectionsDirty(); return app.enhancedExtractor.saveData(); }],
+     ['bossMemory', () => app.bossMemoryFeature.save()],
+     ['priceLibraries', () => app.savePriceMemory()],
+     ['recentBosses', () => app.saveRecentBosses()],
+     ['modeRatios', () => app.saveModeRatios()],
+     ['lockedBoss', () => app.saveLockedData()],
+     ['history', () => app.historyFeature.save()],
+     ['hiddenModules', () => app.saveLayoutPrefs()],
+     ['layoutTemplates', () => app.saveLayoutTemplates()]
+   ];
+   // 恢复时某一项失败，仍尝试其余项。所有保存都明确成功才可提示恢复成功。
+   let ok = true;
+   for (const [key, save] of writes) {
+     if (!has(key)) continue;
+     try { if (save() !== true) ok = false; } catch { ok = false; }
+   }
+   if (has('history')) {
+     app.historyFeature.updateUI();
+     if (app.historyFeature.editSession) app.historyFeature.syncEditState();
+   }
+   if (has('bossMemory') || has('recentBosses')) {
+     app.bossMemoryFeature.refresh();
+     app.bossMemoryFeature?.hideBossSuggestions?.();
+   }
+   if (has('enhancedNameExtractorData')) {
+     app.extractionFeature?.resetSavedNamesRenderLimit?.();
+     app.extractionFeature?.updateSavedNamesList?.();
+   }
+   if (has('lockedBoss')) {
+     app.inputFlowFeature.applyLockedDataToUI();
+     app.inputFlowFeature.getLockedFieldConfigs().forEach(c => app.inputFlowFeature.syncLockedFieldVisual(c));
+     app.inputFlowFeature.updatePeiPeiCount();
+   }
+   if (has('hiddenModules')) app.layoutFeature?.applyLayoutVisibility?.();
+   if (has('priceLibraries')) {
+     app.priceRuleEditorFeature?.resetPriceMemoryEditor?.({ clear: true });
+     app.priceRuleEditorFeature?.resetRangeRuleEditor?.();
+     app.surchargeFeature?.resetEditor?.({keepManager:false});
+     app.giftMemoryFeature?.resetEditor?.({keepManager:false});
+     app.priceRuleEditorFeature?.updatePriceMemoryUI?.({ forceName:true });
+     app.priceMemoryFeature?.refreshServicePriceMatchAfterLibraryChange?.();
+   }
+   if (has('modeRatios')) {
+     app.ratioFeature?.updateRatioCards?.();
+     app.ratioFeature?.updateModeButtonText?.();
+     app.modeFlowFeature?.updatePercentageDisplay?.();
+     app.updateModeIndicator?.();
+   }
+   if (has('lockedBoss') || has('priceLibraries') || has('modeRatios')) app.orderFlow.syncGenerationReadiness();
+   return ok;
  }
 
  applyPlayableNames(incoming, mode) {
@@ -1123,7 +1191,7 @@ window.DataPortabilityFeature = class {
  if (mode === 'overwrite' || modules.lockedFields[key] !== null && modules.lockedFields[key] !== undefined) this.app[key] = modules.lockedFields[key] ?? null;
  });
  }
- if (!this.refreshAfterImport()) throw new Error('导入数据保存失败');
+ if (!this.refreshAfterImport(this.importKeys(modules))) throw new Error('导入数据保存失败');
  }
 
  async applyImport() {
@@ -1142,13 +1210,23 @@ window.DataPortabilityFeature = class {
  const confirmed = await this.app.showConfirm('覆盖导入会先替换备份中包含模块的当前数据。本次页面内可撤销一次，是否继续？');
  if (!confirmed) return;
  }
- this.captureUndoSnapshot();
+ const modules = this.lastImport.modules || {};
+ if (modules.priceLibraries && this.app.el.priceMemPanel?.querySelector('[data-dirty="1"]')) {
+   return this.app.showInfo('请先保存或取消未完成的单价编辑');
+ }
+ if ((modules.lockedFields || modules.history || modules.modeRatios || modules.priceLibraries) && this.app.historyFeature.editSession && !this.app.historyFeature.editSession.saved) {
+   return this.app.showInfo('请先完成当前旧单编辑，再导入影响订单的数据');
+ }
+ this.captureUndoSnapshot(modules);
  try {
  this.applyBackup(this.lastImport, mode);
+ this.undoSnapshot.after = this.undoFingerprint(this.undoSnapshot.keys);
  } catch (error) {
  const snapshot = this.undoSnapshot;
- this.restoreImportSnapshot(snapshot);
- throw new Error(`${error.message || '导入失败'}，已自动恢复导入前数据`);
+ const restored = this.restoreImportSnapshot(snapshot);
+ throw new Error((error.message || '导入失败') + (restored
+   ? '，已自动恢复导入前数据'
+   : '，恢复失败，可能残留部分导入数据。请暂停录单，核对本机记录与原备份'));
  }
  this.renderPreview(this.lastImport, mode);
  this.app.showSuccess(mode === 'overwrite' ? '覆盖导入完成' : '合并导入完成');
@@ -1166,22 +1244,39 @@ window.DataPortabilityFeature = class {
  return this.app.showInfo('这次导入已超过 30 分钟，撤销已失效；如需恢复请用备份文件');
  }
  const snapshot = this.undoSnapshot;
- /* 【8.3.56】点下去之前先说清楚会丢什么。
- 统计口径是「条数差」，不猜内容 —— 用户要的是「我会少几条单」，不是技术细节。 */
- const nowHistory = Array.isArray(this.app.history) ? this.app.history.length : 0;
- const addedHistory = Math.max(0, nowHistory - (Number(snapshot.historyCount) || 0));
- const nowBoss = Array.isArray(this.app.bossMemory) ? this.app.bossMemory.length : 0;
- const addedBoss = Math.max(0, nowBoss - (Number(snapshot.bossCount) || 0));
- const losses = [];
- if (addedHistory > 0) losses.push(addedHistory + ' 条订单记录');
- if (addedBoss > 0) losses.push(addedBoss + ' 条老板记忆');
- const warning = losses.length
- ? '导入后新增的 ' + losses.join('、') + ' 会被一并删除。'
- : '导入后没有新增记录，撤销只影响导入进去的数据。';
- const confirmed = await this.app.showConfirm('撤销本次导入？\n' + warning + '\n恢复后无法重做这次撤销。');
+ const matches = () => this.undoSnapshot === snapshot && !this.isUndoExpired()
+   && snapshot.after === this.undoFingerprint(snapshot.keys);
+ if (!matches()) {
+   const diff = snapshot.history ? Math.max(0, this.app.history.length - snapshot.history.length) : 0;
+   const detail = diff > 0 ? '新增了 ' + diff + ' 条订单记录。' : '';
+   const drop = await this.app.showConfirm(detail + '导入涉及的数据已有变化，已阻止覆盖。是否保留现有数据并放弃这次撤销？');
+   if (drop && this.undoSnapshot === snapshot) this.clearUndoSnapshot();
+   return false;
+ }
+ const names = { history:'历史记录', bossMemory:'老板记忆', recentBosses:'最近老板', modeRatios:'比例', priceLibraries:'价格库', lockedBoss:'锁定字段', enhancedNameExtractorData:'名单与名字学习', hiddenModules:'布局' };
+ const labels = snapshot.keys.map(key => names[key]).filter(Boolean);
+ const confirmed = await this.app.showConfirm('撤销本次导入？将恢复导入前的' + labels.join('、') + '。未涉及的模块保留，撤销后无法重做。');
  if (!confirmed) return false;
- if (this.restoreImportSnapshot(snapshot)) this.app.showSuccess('已撤销本次导入');
- else this.app.showError('撤销导入失败，请使用备份文件恢复');
+ if (!matches()) {
+   this.app.showError('数据已变化或撤销已失效，本次没有覆盖记录');
+   return false;
+ }
+ if (snapshot.keys.includes('priceLibraries') && this.app.el.priceMemPanel?.querySelector('[data-dirty="1"]')) {
+   this.app.showInfo('请先保存或取消未完成的单价编辑');
+   return false;
+ }
+ if (this.app.historyFeature.editSession && !this.app.historyFeature.editSession.saved
+     && snapshot.keys.some(k => ['history','lockedBoss','modeRatios','priceLibraries'].includes(k))) {
+   this.app.showInfo('请先完成当前旧单编辑，再撤销导入');
+   return false;
+ }
+ const beforeUndo = { keys:snapshot.keys, ...this.snapshotValues(snapshot.keys) };
+ if (!this.restoreImportSnapshot(snapshot)) {
+   const back = this.restoreImportSnapshot(beforeUndo);
+   this.app.showError(back ? '撤销写入失败，已恢复到撤销前' : '撤销与恢复均失败，请暂停录单并核对原备份');
+   return false;
+ }
+ this.app.showSuccess('已撤销本次导入');
  return true;
  }
  }
