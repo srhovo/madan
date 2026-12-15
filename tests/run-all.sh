@@ -10,7 +10,7 @@
 #   bash tests/run-all.sh --require-package # 当前版本没有对应 zip 即判失败（CI/发版用）
 #   bash tests/run-all.sh --release-flow   # 发版流程中调用：允许「zip 刚生成尚未 git add」
 #
-# 可用 --only 值: engine | chunk | inline | rootsync | settlement | preview | arch | chain | dom | combo | fullchain | nameindex | namereview | mutate | giftcombo | package | otaguard | version | alias | aliasui | historyrefill | hints | giftqty | hintlayout | giftfill | giftfillui | multilibrary | metalayout | ruleid | seasonpair | reg854 | amountprop | xss | uiadapt | dashboard | anchors
+# 可用 --only 值: engine | chunk | inline | rootsync | settlement | preview | arch | chain | dom | combo | fullchain | nameindex | namereview | priceindex | mutate | giftcombo | package | otaguard | version | alias | aliasui | historyrefill | hints | giftqty | hintlayout | giftfill | giftfillui | multilibrary | metalayout | ruleid | seasonpair | reg854 | amountprop | xss | uiadapt | dashboard | anchors
 #
 # 退出码: 0 全通过 / 1 有套件失败
 set -u
@@ -204,6 +204,15 @@ if ! should_skip namereview; then
   rc=$?
   echo "$out" | tail -10
   run_suite namereview "名字复核交互" "$rc" "$(echo "$out" | tail -1)"
+fi
+
+if ! should_skip priceindex; then
+  echo
+  echo "── 价格库快照与候选索引 price-index-diff.cjs ────────────────────"
+  out=$(node tests/price-index-diff.cjs "$HTML" 2>&1)
+  rc=$?
+  echo "$out" | tail -10
+  run_suite priceindex "价格库快照与候选索引" "$rc" "$(echo "$out" | tail -1)"
 fi
 
 # ── 6. 变异测试（测试自身的质量门禁）────────────────────────────────

@@ -10396,7 +10396,7 @@ window.chunkLoader = new InlineChunkLoader(window.__INLINE_CHUNKS_RAW__);
  const key = this.buildServiceKey(serviceType);
  if (!key) return null;
  const requestedSettle = String(settleType || '').trim().toLowerCase();
- for (const library of this.getMergedLibraries(normalized)) {
+ for (const library of this.collectMergedLibraries(normalized)) {
  const matches = (library.items || []).filter(item => this.itemMatchesName(item, key));
  if (!matches.length) continue;
  const hit = (requestedSettle ? matches.find(item => item.settleType === requestedSettle) : null) || matches[0];
@@ -10664,8 +10664,13 @@ window.chunkLoader = new InlineChunkLoader(window.__INLINE_CHUNKS_RAW__);
  }
 
  getActiveLibrary(data) {
- const normalized = this.normalizeData(data);
- if (!normalized) return null;
+ return this.getActiveLibraryFromNormalized(this.normalizeData(data));
+ }
+
+ /* 【8.4.54·性能】已经拿到规范化结果时直接取当前库，
+    不要再把它传回 getActiveLibrary（那会把规范化结果当原始数据重新全量规范化一遍）。 */
+ getActiveLibraryFromNormalized(normalized) {
+ if (!normalized || !Array.isArray(normalized.libraries)) return null;
  return normalized.libraries.find(library => library.id === normalized.activeLibraryId) || normalized.libraries[0] || null;
  }
 
@@ -10685,6 +10690,10 @@ window.chunkLoader = new InlineChunkLoader(window.__INLINE_CHUNKS_RAW__);
  getMergedLibraries(data) {
  const normalized = this.normalizeData(data);
  if (!normalized) return [];
+ return this.collectMergedLibraries(normalized);
+ }
+
+ collectMergedLibraries(normalized) {
  const ids = Array.isArray(normalized.mergedLibraryIds) && normalized.mergedLibraryIds.length
  ? normalized.mergedLibraryIds
  : [normalized.activeLibraryId];
@@ -10710,6 +10719,70 @@ window.chunkLoader = new InlineChunkLoader(window.__INLINE_CHUNKS_RAW__);
  const chosen = normalized.libraries.filter(library => ids.includes(library.id));
  const rest = chosen.filter(library => library.id !== active.id);
  return [active, ...rest];
+ }
+
+ /* 【8.4.54·性能】候选渲染时每条规则都要问「它属于哪个库 / 同名冲突吗 /
+   库内区分特征是什么」。原先每个问题都各自扫一遍全部库的项目（O(规则数 × 项目数)），
+   大库下打一个字要做几万次字符串规范化。改为在规范化快照上按库顺序建一次索引，
+   之后全部 O(1) 查询；索引只在本次同步候选计算内复用，不跨调用保存。只读展示用途，不参与金额计算。 */
+ getLookupIndex(data) {
+ const normalized = this.normalizeData(data);
+ return normalized ? this.buildLookupIndex(normalized) : null;
+ }
+
+ buildLookupIndex(normalized) {
+ const merged = this.collectMergedLibraries(normalized);
+ const ownerBySignature = new Map();
+ const libraryByRuleId = new Map();
+ const nameLibraryCount = new Map();
+ const itemsByLibraryKey = new Map();
+ const active = normalized.libraries.find(library => library.id === normalized.activeLibraryId) || normalized.libraries[0] || null;
+ const activeItemByKey = new Map();
+ if (active) {
+ for (const item of active.items || []) {
+ const key = String(item?.serviceKey || '');
+ if (key && !activeItemByKey.has(key)) activeItemByKey.set(key, item);
+ }
+ }
+ for (const library of merged) {
+ const libId = String(library?.id || '');
+ const namesInLibrary = new Set();
+ for (const item of library?.items || []) {
+ const key = this.buildServiceKey(item?.serviceType);
+ if (!key) continue;
+ namesInLibrary.add(key);
+ const settle = String(item?.settleType || '').trim().toLowerCase();
+ const price = Number(item?.unitPrice);
+ if (!Number.isNaN(price)) {
+ const signature = JSON.stringify([key, settle, price]);
+ if (!ownerBySignature.has(signature)) ownerBySignature.set(signature, library);
+ }
+ const bucketKey = JSON.stringify([libId, key]);
+ let bucket = itemsByLibraryKey.get(bucketKey);
+ if (!bucket) { bucket = []; itemsByLibraryKey.set(bucketKey, bucket); }
+ bucket.push(item);
+ const itemId = String(item?.id || '');
+ if (itemId && !libraryByRuleId.has(itemId)) libraryByRuleId.set(itemId, library);
+ }
+ for (const key of namesInLibrary) nameLibraryCount.set(key, (nameLibraryCount.get(key) || 0) + 1);
+ for (const rule of library?.rules || []) {
+ const id = String(rule?.id || '');
+ if (id && !libraryByRuleId.has(id)) libraryByRuleId.set(id, library);
+ }
+ }
+ return { merged, ownerBySignature, libraryByRuleId, nameLibraryCount, itemsByLibraryKey, activeItemByKey };
+ }
+
+ findActiveItemByServiceKey(data, serviceKey) {
+ const key = String(serviceKey || '');
+ if (!key) return null;
+ const index = this.getLookupIndex(data);
+ if (!index) return null;
+ return index.activeItemByKey.get(key) || null;
+ }
+
+ getRulesOfLibrary(library) {
+ return PriceRuleEngine.normalizeRules(library?.rules).rules;
  }
 
  // 该库是否参与查价（界面画勾选框用）
@@ -10742,7 +10815,7 @@ window.chunkLoader = new InlineChunkLoader(window.__INLINE_CHUNKS_RAW__);
  const nextIds = normalized.libraries.map(library => library.id).filter(libraryId2 => current.has(libraryId2));
  if (nextIds.length === (normalized.mergedLibraryIds || []).length
  && nextIds.every((value, index) => value === normalized.mergedLibraryIds[index])) {
- return { ok: true, unchanged: true, data: normalized, activeItems: this.toLegacyItems(this.getActiveLibrary(normalized)?.items || []) };
+ return { ok: true, unchanged: true, data: normalized, activeItems: this.toLegacyItems(this.getActiveLibraryFromNormalized(normalized)?.items || []) };
  }
  normalized.mergedLibraryIds = nextIds;
  normalized.updatedAt = Date.now();
@@ -10783,21 +10856,21 @@ window.chunkLoader = new InlineChunkLoader(window.__INLINE_CHUNKS_RAW__);
       const pairIds = [String(group?.selfId || ''), String(group?.otherId || '')].filter(Boolean);
       const winner = String(targetId || '');
       if (!pairIds.length || !winner || !pairIds.includes(winner)) {
-        return { ok: true, unchanged: true, data: normalized, activeItems: this.toLegacyItems(this.getActiveLibrary(normalized)?.items || []) };
+        return { ok: true, unchanged: true, data: normalized, activeItems: this.toLegacyItems(this.getActiveLibraryFromNormalized(normalized)?.items || []) };
       }
       const current = new Set(Array.isArray(normalized.mergedLibraryIds) && normalized.mergedLibraryIds.length
         ? normalized.mergedLibraryIds
         : [normalized.activeLibraryId]);
       pairIds.filter(id => id !== winner).forEach(loserId => current.delete(loserId));
       current.add(winner);
-      if (!current.size) return { ok: true, unchanged: true, data: normalized, activeItems: this.toLegacyItems(this.getActiveLibrary(normalized)?.items || []) };
+      if (!current.size) return { ok: true, unchanged: true, data: normalized, activeItems: this.toLegacyItems(this.getActiveLibraryFromNormalized(normalized)?.items || []) };
       // 保序：按 libraries 的原始顺序过滤，避免勾选顺序影响候选排序
       const kept = normalized.libraries.map(library => library.id).filter(id => current.has(id));
       const currentIds = Array.isArray(normalized.mergedLibraryIds) && normalized.mergedLibraryIds.length
         ? normalized.mergedLibraryIds
         : [normalized.activeLibraryId];
       if (kept.length === currentIds.length && kept.every((value, index) => value === currentIds[index])) {
-        return { ok: true, unchanged: true, data: normalized, activeItems: this.toLegacyItems(this.getActiveLibrary(normalized)?.items || []) };
+        return { ok: true, unchanged: true, data: normalized, activeItems: this.toLegacyItems(this.getActiveLibraryFromNormalized(normalized)?.items || []) };
       }
       normalized.mergedLibraryIds = kept;
       normalized.updatedAt = Date.now();
@@ -10875,7 +10948,7 @@ window.chunkLoader = new InlineChunkLoader(window.__INLINE_CHUNKS_RAW__);
      与上面按 serviceKey 找 item 的区别：候选清单列的是「规则」，
      区间规则没有对应的 item，只能靠规则 id 反查。
      只在展示层用，不参与任何金额计算，查不到就返回空。 */
- findLibraryByRuleId(data, ruleId) {
+ findLibraryByRuleId(data, ruleId, lookupIndex = null) {
  const id = String(ruleId || '');
  if (!id) return null;
  /* 【8.3.46 修】这里原先把 `library.rules` 当成唯一的规则来源，查不到 items。
@@ -10886,11 +10959,9 @@ window.chunkLoader = new InlineChunkLoader(window.__INLINE_CHUNKS_RAW__);
      副库那条的 id 在 rules 里找不到，返回空 → 候选上两条都标成主库名 →
      用户点副库那条时按主库走，填进去的是主库的价。
      修法：items 与 rules 两处都找。 */
- for (const library of this.getMergedLibraries(data)) {
- if ((library.items || []).some(item => String(item.id || '') === id)) return library;
- if ((library.rules || []).some(rule => String(rule.id || '') === id)) return library;
- }
- return null;
+ const index = lookupIndex || this.getLookupIndex(data);
+ if (!index) return null;
+ return index.libraryByRuleId.get(id) || null;
  }
 
  /* 【8.3.46】按「项目名 + 结算方式 + 价钱」找它的归属库。
@@ -10903,17 +10974,15 @@ window.chunkLoader = new InlineChunkLoader(window.__INLINE_CHUNKS_RAW__);
      先在**当前库**（查价范围里排最前的那个，也就是实际取价的那个库）里找，
      找不到再往后面的库找 —— 与查价「当前库优先」的口径一致。
      找不到就返回 null，调用方退回按 id 找。 */
- findLibraryByItemSignature(data, serviceName, settleType, unitPrice) {
+ findLibraryByItemSignature(data, serviceName, settleType, unitPrice, lookupIndex = null) {
  const key = this.buildServiceKey(serviceName);
  if (!key) return null;
  const settle = String(settleType || '').trim().toLowerCase();
  const price = Number(unitPrice);
- const libraries = this.getMergedLibraries(data) || [];
- const hit = library => (library.items || []).some(item => this.buildServiceKey(item.serviceType) === key
- && String(item.settleType || '').trim().toLowerCase() === settle
- && Number(item.unitPrice) === price);
- for (const library of libraries) if (hit(library)) return library;
- return null;
+ if (Number.isNaN(price)) return null;
+ const index = lookupIndex || this.getLookupIndex(data);
+ if (!index) return null;
+ return index.ownerBySignature.get(JSON.stringify([key, settle, price])) || null;
  }
 
  /* 只要库名的薄封装（调用方只需要名字时用，避免到处写 .name）。 */
@@ -10934,20 +11003,21 @@ window.chunkLoader = new InlineChunkLoader(window.__INLINE_CHUNKS_RAW__);
  countServiceNameAcrossLibraries(data, serviceName) {
  const key = this.buildServiceKey(serviceName);
  if (!key) return 0;
- let count = 0;
- for (const library of this.getMergedLibraries(data)) {
- if ((library.items || []).some(item => this.buildServiceKey(item.serviceType) === key)) count += 1;
- }
- return count;
+ const index = this.getLookupIndex(data);
+ if (!index) return 0;
+ return index.nameLibraryCount.get(key) || 0;
  }
 
  /* 【8.3.46】展示层统一入口：这个名字是否该标来源库名。
      条件：① 同时用了不止一个库（单库标了是废话）
            ② 这个名字确实在 2 个以上库里都有（否则没有歧义）
      两处标注（已解析候选、候选清单）都走这里，避免两处判断口径漂移。 */
- shouldTagLibrarySource(data, serviceName) {
- if ((this.getMergedLibraries(data) || []).length < 2) return false;
- return this.countServiceNameAcrossLibraries(data, serviceName) > 1;
+ shouldTagLibrarySource(data, serviceName, lookupIndex = null) {
+ const index = lookupIndex || this.getLookupIndex(data);
+ if (!index || index.merged.length < 2) return false;
+ const key = this.buildServiceKey(serviceName);
+ if (!key) return false;
+ return (index.nameLibraryCount.get(key) || 0) > 1;
  }
 
  /* 【8.3.46】同名项目之间「拿什么区分」的提示词，给候选行首标在库名旁边，
@@ -10964,13 +11034,13 @@ window.chunkLoader = new InlineChunkLoader(window.__INLINE_CHUNKS_RAW__);
        · 别名      —— 该库里这条记录自己填的别名（最直接的区分）
        · 唯一      —— 该库里这个名字只有这一条记录（另一库才有第二条）
      都拿不到时返回空，调用方就只显示库名，与本轮改动前一致。 */
- getSiblingDistinguishHint(data, serviceName, libraryId = '') {
- if (!this.shouldTagLibrarySource(data, serviceName)) return '';
+ getSiblingDistinguishHint(data, serviceName, libraryId = '', lookupIndex = null) {
+ const index = lookupIndex || this.getLookupIndex(data);
+ if (!index || index.merged.length < 2) return '';
  const key = this.buildServiceKey(serviceName);
  if (!key) return '';
- const library = (this.getMergedLibraries(data) || []).find(item => String(item.id || '') === String(libraryId || ''));
- if (!library) return '';
- const sameName = (library.items || []).filter(item => this.buildServiceKey(item.serviceType) === key);
+ if ((index.nameLibraryCount.get(key) || 0) <= 1) return '';
+ const sameName = index.itemsByLibraryKey.get(JSON.stringify([String(libraryId || ''), key])) || [];
  if (!sameName.length) return '';
  const aliasBag = [];
  sameName.forEach(item => {
@@ -11114,7 +11184,10 @@ parseSeasonalName(name) {
    会加「（1）」后缀），所以基名重复基本不会发生；万一发生，
    这里用「第一个匹配者」定配对，行为确定、不死循环。 */
 buildSeasonalGroups(data) {
-  const normalized = this.normalizeData(data);
+  return this.buildSeasonalGroupsFromNormalized(this.normalizeData(data));
+}
+
+buildSeasonalGroupsFromNormalized(normalized) {
   const groups = new Map();
   if (!normalized) return groups;
   const byBase = new Map();
@@ -11177,7 +11250,7 @@ buildSeasonalGroups(data) {
  const normalized = this.normalizeData(data);
  if (!normalized || !normalized.libraries.some(library => library.id === libraryId)) return { ok: false, reason: 'library-not-found', data };
  if (normalized.activeLibraryId === libraryId) {
- const active = this.getActiveLibrary(normalized);
+ const active = this.getActiveLibraryFromNormalized(normalized);
  return { ok: true, unchanged: true, data: normalized, activeItems: this.toLegacyItems(active?.items || []) };
  }
  normalized.activeLibraryId = libraryId;
@@ -11192,7 +11265,7 @@ buildSeasonalGroups(data) {
  const requested = String(name ?? '').trim();
  let finalName = requested ? this.normalizeLibraryName(requested) : '';
  if (!finalName && !copyActive) return { ok: false, reason: 'name-required', data };
- const active = this.getActiveLibrary(normalized);
+ const active = this.getActiveLibraryFromNormalized(normalized);
  if (copyActive && !finalName) finalName = this.makeUniqueLibraryName(normalized, `${active?.name || '价格表'}副本`);
  if (this.hasLibraryName(normalized, finalName)) return { ok: false, reason: 'name-exists', data };
  const now = Date.now();
@@ -11272,6 +11345,10 @@ buildSeasonalGroups(data) {
  normalized.libraries.splice(index, 1);
  const next = normalized.libraries[Math.min(index, normalized.libraries.length - 1)] || normalized.libraries[0];
  normalized.activeLibraryId = next.id;
+ /* 被删库若还在查价范围里，要像完整规范化那样剔除（保留其余顺序；空则回落到当前库）。 */
+ const remainingIds = new Set(normalized.libraries.map(library => library.id));
+ normalized.mergedLibraryIds = [...new Set((Array.isArray(normalized.mergedLibraryIds) ? normalized.mergedLibraryIds : []).map(id => String(id || '')).filter(id => remainingIds.has(id)))];
+ if (!normalized.mergedLibraryIds.length) normalized.mergedLibraryIds = [next.id];
  normalized.updatedAt = Date.now();
  const result = this.persist(normalized, { previousCanonical: data, previousLegacy: this.toLegacyItems(active.items) });
  return { ...result, deletedName: active.name };
@@ -13849,6 +13926,7 @@ class LayoutFeature extends FeatureBase {
  this._serviceSuggestVisibleWanted = false;
  this._activeServiceFragment = null;
  this._serviceSearchCache = new Map();
+ this._normalizeSuggestCache = new Map();
  this._eventScope = new FeatureEventScope();
  }
 
@@ -13962,8 +14040,23 @@ class LayoutFeature extends FeatureBase {
  }
 
  normalizeServiceSuggestQuery(value) {
- if (this.app.bossDirectory?.normalizeSuggestQuery) return this.app.bossDirectory.normalizeSuggestQuery(value);
- return String(value ?? '').toLowerCase().replace(/[\s　]+/g, '').replace(/[\-·•,，。．、/\|_()（）【】\[\]{}<>《》~`'"!?！？：;；]+/g, '');
+ const raw = String(value ?? '');
+ const cached = this._normalizeSuggestCache.get(raw);
+ if (cached !== undefined) return cached;
+ const result = this.app.bossDirectory?.normalizeSuggestQuery
+ ? this.app.bossDirectory.normalizeSuggestQuery(raw)
+ : raw.toLowerCase().replace(/[\s　]+/g, '').replace(/[\-·•,，。．、/\|_()（）【】\[\]{}<>《》~`'"!?！？：;；]+/g, '');
+ /* 【8.4.54·性能】一次候选渲染会对同一批名字/别名/拼音反复去空格与去标点，
+    纯函数结果按输入字符串备忘（有界淘汰，避免无限增长）。 */
+ if (this._normalizeSuggestCache.size >= 2000) {
+ let drop = this._normalizeSuggestCache.size - 1500;
+ for (const key of this._normalizeSuggestCache.keys()) {
+ this._normalizeSuggestCache.delete(key);
+ if (--drop <= 0) break;
+ }
+ }
+ this._normalizeSuggestCache.set(raw, result);
+ return result;
  }
 
  getServiceSuggestPinyin(value, initial = false) {
@@ -13989,18 +14082,42 @@ class LayoutFeature extends FeatureBase {
  }
 
  getCachedServiceSuggestionSearch(cacheKey, values) {
- const sourceSignature = (Array.isArray(values) ? values : [values]).map(value => String(value ?? '')).join('|');
- const key = `${cacheKey}|${sourceSignature}`;
- if (this._serviceSearchCache.has(key)) return this._serviceSearchCache.get(key);
+ const sourceSignature = (Array.isArray(values) ? values : [values]).map(value => String(value ?? ''));
+ const key = JSON.stringify([cacheKey, sourceSignature]);
+ if (this._serviceSearchCache.has(key)) return this._serviceSearchCache.get(key).slice();
  const result = this.buildServiceSuggestionSearch(values);
- if (this._serviceSearchCache.size > 600) this._serviceSearchCache.clear();
+ /* 【8.4.54·性能】原上限 600 小于大库候选的条目数（多库合并后可达 600+），
+    每次渲染刚存到 600 就被整体清空，下一个字又从零重算拼音键 ——
+    实测重度夹具下每输入一字要多花约 10ms。改为有界批量淘汰最旧条目，
+    缓存不再随工作集大小抖动，同时内存仍有上限。 */
+ if (this._serviceSearchCache.size >= 4000) {
+ let drop = this._serviceSearchCache.size - 3000;
+ for (const oldKey of this._serviceSearchCache.keys()) {
+ this._serviceSearchCache.delete(oldKey);
+ if (--drop <= 0) break;
+ }
+ }
  this._serviceSearchCache.set(key, result);
- return result;
+ return result.slice();
  }
 
  invalidateSuggestionCache() {
  this._serviceSearchCache.clear();
  this._typeSuggestRenderSignature = '';
+ }
+
+ /* 【8.4.54·性能】首字输入前在空闲时段预建拼音主映射与当前查价范围候选搜索键。
+    PinyinKeyEngine.primaryMap 首次构建约 7–9ms；大库候选搜索键约 8–17ms。
+    只做只读预计算，不改任何业务状态；失败静默降级，不影响功能。 */
+ warmSuggestionCaches() {
+ try {
+ void PinyinKeyEngine.primaryMap;
+ if (Number(this.currentMode) === 1) this.getServiceRuleSuggestions('', 1);
+ return true;
+ } catch (error) {
+ appLogSilent(error);
+ return false;
+ }
  }
 
  getSuggestionContext(value = this.el.inputs?.type?.value || '', caret = this.el.inputs?.type?.selectionStart) {
@@ -14011,10 +14128,13 @@ class LayoutFeature extends FeatureBase {
  return this._activeServiceFragment?.quantityMode || this.priceMemoryFeature.getCurrentAutoPriceSettleType();
  }
 
- getRulePopularity(rule) {
+ getRulePopularity(rule, lookupIndex = null) {
  if (rule?.kind !== 'exact') return Math.max(0, Number(rule?.updatedAt) || 0) / 1e12;
- const active = this.priceLibraryStore.getActiveLibrary(this.priceLibraries);
- const item = (active?.items || []).find(entry => entry.serviceKey === rule.serviceKey);
+ const store = this.priceLibraryStore;
+ const item = lookupIndex ? lookupIndex.activeItemByKey.get(String(rule.serviceKey || ''))
+ : typeof store?.findActiveItemByServiceKey === 'function'
+ ? store.findActiveItemByServiceKey(this.priceLibraries, rule.serviceKey)
+ : (store?.getActiveLibrary?.(this.priceLibraries)?.items || []).find(entry => entry.serviceKey === rule.serviceKey);
  return (Math.max(0, Number(item?.usageCount) || 0) * 1000) + Math.max(0, Number(item?.lastUsed) || Number(rule?.updatedAt) || 0) / 1e12;
  }
 
@@ -14040,7 +14160,7 @@ class LayoutFeature extends FeatureBase {
  return score;
  }
 
- buildResolvedServiceSuggestion(query) {
+ buildResolvedServiceSuggestion(query, lookupIndex = null) {
  const raw = String(query ?? '').trim();
  if (!raw) return null;
  const preferred = this.getPreferredSuggestionMode();
@@ -14070,7 +14190,7 @@ class LayoutFeature extends FeatureBase {
      位置也改到最前面：库名夹在末尾时，前面那段说明会把整行占满，
      〔库名〕被挤到第二行、和前面脱节 —— 看着像括号错行。
      放到行首就永远留在第一行，而且各条候选的库名起头位置天然对齐。 */
- const tagLib = this.priceLibraryStore?.shouldTagLibrarySource?.(this.app.priceLibraries, match.serviceDisplay)
+ const tagLib = this.priceLibraryStore?.shouldTagLibrarySource?.(this.app.priceLibraries, match.serviceDisplay, lookupIndex)
  ? String(match.libraryName || '')
  : '';
  if (tagLib) {
@@ -14081,7 +14201,7 @@ class LayoutFeature extends FeatureBase {
       行首再标一遍「别名：XXX」就重了 —— 命中别名的那次合并成一句，
       避免同一件事在同一行说两遍。 */
  const hint = this.priceLibraryStore?.getSiblingDistinguishHint?.(
- this.app.priceLibraries, match.serviceDisplay, match.libraryId);
+ this.app.priceLibraries, match.serviceDisplay, match.libraryId, lookupIndex);
  /* 命中的是别名时，把「命中别名」这层信息并进行首那一段；
      meta 里就退回中性的「精确项目」，不再重复报一次。 */
  const viaAlias = match.matchedBy === 'alias';
@@ -14115,7 +14235,8 @@ class LayoutFeature extends FeatureBase {
  if ((latinOnly && normalizedQuery.length < 2) || Number(this.currentMode) !== 1) return [];
  const preferred = this.getPreferredSuggestionMode();
  const suggestions = [];
- const resolved = this.buildResolvedServiceSuggestion(raw);
+ const lookupIndexForTags = this.priceLibraryStore?.getLookupIndex?.(this.app.priceLibraries) || null;
+ const resolved = this.buildResolvedServiceSuggestion(raw, lookupIndexForTags);
  if (resolved) suggestions.push(resolved);
  /* 【8.3.46】多库同用：候选清单要列出**查价范围内所有库**的项目，
      不能只列当前库的。
@@ -14135,20 +14256,22 @@ class LayoutFeature extends FeatureBase {
      归属的判定优先走「名字+结算方式+价钱」三要素（见 findLibraryByItemSignature
      的说明：两库同名同价同结算时 id 会撞车，只靠 id 会指错库），
      拿不到再退回按 id 找 —— 区间规则没有单一价钱，只能走 id。 */
+ const multiLibrarySource = (lookupIndexForTags?.merged.length || 0) > 1;
  const sourceTagOf = (rule, serviceName, settleType, unitPrice) => {
+ if (!multiLibrarySource) return '';
  const owner = (rule?.kind === 'exact'
- ? this.priceLibraryStore?.findLibraryByItemSignature?.(this.app.priceLibraries, serviceName, settleType, unitPrice)
- : null) || this.priceLibraryStore?.findLibraryByRuleId?.(this.app.priceLibraries, rule?.id);
+ ? this.priceLibraryStore?.findLibraryByItemSignature?.(this.app.priceLibraries, serviceName, settleType, unitPrice, lookupIndexForTags)
+ : null) || this.priceLibraryStore?.findLibraryByRuleId?.(this.app.priceLibraries, rule?.id, lookupIndexForTags);
  if (!owner) return '';
  /* 精确项目按项目名判同名；区间规则没有单一的「项目名」，
     用区间名/别名参与判定 —— 区间规则之间本来就靠名字区分，同名更该标出来。 */
  const judgedName = String(serviceName || rule?.alias || rule?.rangeLabel || '');
- if (!this.priceLibraryStore?.shouldTagLibrarySource?.(this.app.priceLibraries, judgedName)) return '';
+ if (!this.priceLibraryStore?.shouldTagLibrarySource?.(this.app.priceLibraries, judgedName, lookupIndexForTags)) return '';
  /* 【8.3.46】同名冲突时再补一条库内的区分特征（别名 / 唯一），
     否则两条候选除了库名以外长得一模一样，用户没法判断该点哪条。
     见 PriceLibraryStore.getSiblingDistinguishHint 的说明。 */
  const hint = this.priceLibraryStore?.getSiblingDistinguishHint?.(
- this.app.priceLibraries, judgedName, owner.id);
+ this.app.priceLibraries, judgedName, owner.id, lookupIndexForTags);
  /* 只返回「库名 + 可选区分特征」，**不带尾部分隔符** ——
     分隔符交给拼装处（与 aliasText、价钱一起用 join(' · ')）。
     否则行首那一段自带一个 ` · `、后面若有一段被省略（比如别名已在这标过、
@@ -14190,7 +14313,7 @@ class LayoutFeature extends FeatureBase {
  meta: [sourceTag, aliasText, prices].filter(Boolean).join(' · '),
  searchKeys: this.getCachedServiceSuggestionSearch(`exact|${rule.id}|${rule.updatedAt}`, values),
  priority: 0,
- popularity: this.getRulePopularity(rule),
+ popularity: this.getRulePopularity(rule, lookupIndexForTags),
  resolved: false
  });
  return;
@@ -16066,9 +16189,9 @@ class PriceRuleEditorFeature extends FeatureBase {
  this.app.giftMemoryFeature?.updateUI?.();
  return false;
  }
- const active = this.priceLibraryStore.getActiveLibrary(data);
+ const active = this.priceLibraryStore.getActiveLibraryFromNormalized(data);
  this.renderPriceLibraryList(data);
- const scope = this.priceLibraryStore.getMergedLibraries(data);
+ const scope = this.priceLibraryStore.collectMergedLibraries(data);
  document.getElementById('pmActiveName').textContent = active?.name || '默认价格表';
  document.getElementById('pmScope').textContent = scope.length > 1 ? '联查 ' + scope.length + ' 个库 · 列表仅显示当前库' : '仅查当前库';
  if (nameInput) {
@@ -16087,7 +16210,7 @@ class PriceRuleEditorFeature extends FeatureBase {
  if (status) {
  if (conflictState.ok) {
  const name = this.escapeHtml(active?.name || '');
- const mergedCount = this.priceLibraryStore.getMergedLibraries(data).length;
+ const mergedCount = this.priceLibraryStore.collectMergedLibraries(data).length;
  /* 【8.3.46】勾了多个库时要说清「当前在查几个库」——
        否则用户加了价却发现查不到，会以为是缓存问题。
        只有 1 个库时保持原来的两行，不多一行噪音。 */
@@ -16119,10 +16242,10 @@ class PriceRuleEditorFeature extends FeatureBase {
 renderPriceLibraryList(data) {
  const list = this.el.pmLibraryList;
  if (!list) return false;
- const mergedIds = this.priceLibraryStore.getMergedLibraries(data).map(library => library.id);
+ const mergedIds = this.priceLibraryStore.collectMergedLibraries(data).map(library => library.id);
  /* 【8.3.50】先算出赛季节配对表（纯函数，不产生副作用），
    下面渲染每行时直接查表。未配对的库查不到 → 不画标签、不折叠。 */
- const seasonGroups = this.priceLibraryStore.buildSeasonalGroups(data);
+ const seasonGroups = this.priceLibraryStore.buildSeasonalGroupsFromNormalized(data);
  const activeId = String(data.activeLibraryId || '');
  const rows = [];
  /* 【8.3.52 修·重要】先判断「当前库属不属于某个配对」。
@@ -16450,7 +16573,7 @@ toggleSeasonPairExpand(force) {
 
  async deletePriceLibrary() {
  const data = this.priceLibraryStore.normalizeData(this.priceLibraries);
- const active = this.priceLibraryStore.getActiveLibrary(data);
+ const active = this.priceLibraryStore.getActiveLibraryFromNormalized(data);
  if (!active) return this.showError('当前价格库不存在');
  if (data.libraries.length <= 1) return this.showInfo('至少需要保留一个价格库');
  const rangeCount = (active.rules || []).filter(rule => rule.kind === 'rankRange').length;
@@ -16612,7 +16735,7 @@ toggleSeasonPairExpand(force) {
 
  getActiveServiceRules() {
  const active = this.priceLibraryStore.getActiveLibrary(this.priceLibraries);
- return PriceRuleEngine.normalizeRules(active?.rules).rules;
+ return this.priceLibraryStore.getRulesOfLibrary(active);
  }
 
  /* 【8.3.46】多库同用：查价专用的规则集合。
@@ -16625,7 +16748,7 @@ toggleSeasonPairExpand(force) {
  getLookupServiceRules() {
  const merged = this.priceLibraryStore.getMergedLibraries(this.priceLibraries);
  if (!merged.length) return [];
- if (merged.length === 1) return PriceRuleEngine.normalizeRules(merged[0].rules).rules;
+ if (merged.length === 1) return this.priceLibraryStore.getRulesOfLibrary(merged[0]);
  /* 【8.3.46 修】多库查价时**不能**跨库去重同名规则。
      原先的写法是 PriceRuleEngine.normalizeRules(merged.flatMap(...))，
      而 normalizeRules 是按 buildRuleKey（对精确项目就是「项目名」）做键、
@@ -16642,7 +16765,7 @@ toggleSeasonPairExpand(force) {
      与查价「当前库优先」的口径一致。
      注意：这里返回的是「查价用」的规则集，只影响候选联想与取价，
      不参与编辑 —— 编辑仍走 getActiveServiceRules（只当前库）。 */
- return merged.flatMap(library => PriceRuleEngine.normalizeRules(library.rules).rules);
+ return merged.flatMap(library => this.priceLibraryStore.getRulesOfLibrary(library));
  }
 }
 
@@ -22912,6 +23035,15 @@ this.lazyFeatures = {
  this.initClearButtons();
  this.ratioFeature.updateModeButtonText();
 this.scheduleLazyFeatureLoad();
+ /* 空闲时预热首字候选所需缓存（拼音映射 + 候选搜索键）；不阻塞首屏，也不影响即时输入。
+    不新增 app 方法，避免扩大外部可调用面（架构快照无需改动）。 */
+ {
+ const prewarm = () => {
+ try { this.serviceSuggestionFeature?.warmSuggestionCaches?.(); } catch (error) { appLogSilent(error); }
+ };
+ if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(prewarm, { timeout: 1500 });
+ else window.setTimeout(prewarm, 200);
+ }
  this._initialized = true;
  return this;
  }

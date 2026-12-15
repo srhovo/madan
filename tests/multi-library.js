@@ -994,7 +994,7 @@ function useLibraries(app, store, data) {
      跨库同名规则就会被去重吞掉，同名两条断言必须失败。
      这正是用户报的「只有主库能填价」的深层原因：副库的同名规则
      在中途被合并掉，候选里根本没有它。 */
-  const lookupAnchor = ' return merged.flatMap(library => PriceRuleEngine.normalizeRules(library.rules).rules);';
+  const lookupAnchor = ' return merged.flatMap(library => this.priceLibraryStore.getRulesOfLibrary(library));';
   const crossDedup = html.replace(
     lookupAnchor,
     ' return PriceRuleEngine.normalizeRules(merged.flatMap(library => library.rules || [])).rules;'
