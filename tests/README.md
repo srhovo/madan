@@ -291,3 +291,16 @@ run-all.sh。放到子目录里是为了让"已退役"这件事从路径上一�
 只靠这份文档说明谁是现役的，太依赖记忆。新测试请用 8.3 架构版。
 
 浏览器专项可通过环境变量 `CHROME_PATH` 指定 Chromium 可执行文件的绝对路径。未设置时沿用各套件原有查找方式。指定的程序启动失败时测试会报错。
+
+### 名字索引复测
+
+- `bash tests/run-all.sh --only=nameindex` 在两个隔离实例中对比顺序查找与索引查找。通过只表示两者行为一致，提取规则的正确性仍由五段式测试及人工复核判定。
+- `node tests/name-index.cjs index.html /path/to/baseline.html` 与指定基线逐组比对。测试不输出原始聊天材料。
+- 可选的 `CHROME_PATH=/path/to/chromium node tests/name-benchmark.cjs /path/to/baseline.html index.html` 需要独立可用的 Playwright 环境。比较不同名单规模下的同步识别时间，覆盖复用索引、重建索引和单条首项匹配。数字不含输入防抖、学习保存、复核和页面绘制。共享 CI 不用墙钟耗时决定通过与否。
+
+### 名字复核
+
+- `bash tests/run-all.sh --only=namereview` 使用合成群聊和隔离存储，覆盖三种提取方式、局部选择、取消与撤销、拒写恢复、清空重开、同名合并、原文转义及继续应用。与索引测试共用 `name-harness.cjs`，不加载个人浏览器数据。
+- `CHROME_PATH=/path/to/chromium node tests/name-touch.cjs` 使用另备的 Playwright 运行四档触控模拟，检查面板可见性、长名单末项和应用后金额。脚本只载入本地候选 HTML，其余联网请求全部拦截。
+- 自动弹窗以当前提取结果的复核理由为准。新名字不会单独触发弹窗。只在确认时写入明确选择的行。测试中的旧接口对照不代替实际交互测试。
+- `CHROME_PATH=/path/to/chromium node tests/name-visual.cjs /path/to/baseline.html` 分别对比 320、390、768 像素宽度下输入总价后的主页面及取消复核、按原结果应用后的主页面，同时检查名单、底栏总价与报单。两份 HTML 在同一 Chromium 进程使用相同视口、字体和渲染设置，排除本次有意更改的弹窗。

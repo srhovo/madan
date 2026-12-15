@@ -649,7 +649,7 @@
 
  .lock-info, .pei-pei-count { font-size: var(--font-size-sm); color: var(--color-text-light); margin-top: var(--spacing-xs); display: none; }
 
- .lock-info span, .boss-suggest-name, .ratio-sum span, .result-label, .extract-count span, .list-header span { font-weight: var(--font-weight-semibold); color: var(--color-text); }
+ .lock-info span, .boss-suggest-name, .ratio-sum span, .result-label, .extract-count span { font-weight: var(--font-weight-semibold); color: var(--color-text); }
 
  .unlock-btn {
  background: none; border: none; color: var(--color-text-light); cursor: pointer; margin-left: var(--spacing-sm);
@@ -1687,156 +1687,58 @@
 
  .correction-modal-content { animation: slideUp 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
 
- .correction-header {
- background: linear-gradient(135deg, var(--color-warning-start) 0%, var(--color-secondary-start) 100%);
- color: white;
- padding: 24px 56px 20px;
- text-align: center;
- }
-
- .correction-header h4 {
- margin: 0 0 8px 0;
- font-size: 1.5rem;
- display: flex;
- align-items: center;
- justify-content: center;
- gap: 12px;
- }
-
- .correction-header .subtitle {
- margin: 0;
- opacity: 0.9;
- font-size: 0.9rem;
- }
-
- .correction-stats {
- display: flex;
- justify-content: space-around;
- padding: 16px;
- background: var(--color-bg-light);
- border-bottom: 1px solid var(--color-border-light);
- }
-
- .stat-item {
- display: flex;
- align-items: center;
- gap: 8px;
- font-size: 0.9rem;
- color: var(--color-text);
- }
-
- .names-list-container {
- padding: 24px;
- max-height: 50vh;
- overflow-y: auto;
- }
-
- .list-header {
- display: flex;
- justify-content: space-between;
- align-items: center;
- margin-bottom: 16px;
- }
-
- .btn-smart-all { padding: 8px 16px; border-radius: var(--border-radius-md); }
-
- .btn-smart-all:hover { box-shadow: 0 4px 12px rgba(46, 204, 113, 0.35); }
-
- .name-item {
- background: var(--color-bg-light);
- border-radius: 8px;
- padding: 16px;
- margin-bottom: 12px;
- border: 1px solid var(--color-border-light);
- transition: all 0.2s ease;
- }
-
- .name-item:hover {
- border-color: var(--color-warning-start);
- box-shadow: 0 4px 12px rgba(155, 89, 182, 0.12);
- }
-
- .name-original {
- font-size: 0.9rem;
- color: var(--color-text-light);
- margin-bottom: 8px;
- font-style: italic;
- }
-
- .name-controls {
- display: flex;
- gap: 12px;
- align-items: center;
- }
-
- .name-input {
- flex: 1;
- padding: 10px 16px;
- border: 2px solid var(--color-border);
- border-radius: 8px;
- font-size: 1rem;
- transition: all 0.2s ease;
- }
-
- .name-input:focus {
- outline: none;
- border-color: var(--color-warning-start);
- box-shadow: 0 0 0 3px rgba(155, 89, 182, 0.12);
- }
-
- .name-actions {
- display: flex;
- gap: 8px;
- }
-
- .btn-smart, .btn-delete { width: 40px; height: 40px; border-radius: 8px; }
- .btn-smart { background: var(--color-primary); }
- .btn-smart:hover { background: var(--color-primary-dark); }
- .btn-delete { background: var(--color-danger-end); }
- .btn-delete:hover { background: var(--color-danger-start); }
-
- .correction-footer {
- padding: 20px 24px;
- border-top: 1px solid var(--color-border-light);
- background: var(--color-bg-light);
- }
-
- .footer-actions {
- display: flex;
- gap: 12px;
- justify-content: center;
- margin-bottom: 16px;
- }
-
- .btn-confirm, .btn-cancel, .btn-reset { padding: 12px 24px; border-radius: 8px; }
-
- .btn-confirm {
- background: var(--gradient-success);
- color: white;
- }
-
- .btn-confirm:hover { box-shadow: 0 6px 20px rgba(46, 204, 113, 0.35); }
-
- .btn-cancel {
- background: var(--color-text-light);
- color: white;
- }
-
- .btn-cancel:hover, .btn-reset:hover { transform: none; }
-
- .btn-reset {
- background: var(--color-cream-start);
- color: var(--color-text);
- }
-
- .learning-tip {
- display: flex;
- align-items: center;
- gap: 8px;
- font-size: 0.85rem;
- color: var(--color-text-light);
- justify-content: center;
- }
+/* 名字复核仅在提取窗口内展示，列表独立滚动，应用按钮固定在面板底部。 */
+#reviewNamesBtn, #reviewWarning { grid-column:1/-1; }
+#reviewWarning:not([hidden]) + .extract-controls { display:none; }
+.nr-panel [hidden], #reviewNamesBtn[hidden], #reviewWarning[hidden] { display:none!important; }
+#reviewNamesBtn, #reviewWarning button, .nr-panel button:not(.modal-exit-btn) {
+ font-family:inherit; font-size:14px; font-weight:600; line-height:1.4;
+ cursor:pointer; border:1px solid #d6dff0; background:white; color:#355181; min-height:44px;
+ border-radius:12px; padding:7px 11px; overflow-wrap:anywhere;
+}
+#reviewNamesBtn { background:#f1f4ff; margin-bottom:8px; }
+#reviewWarning { padding:12px; margin-bottom:10px; color:#754317; background:#fff6e7; border-radius:14px; font-size:14px; }
+#reviewWarning div { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+#enhancedCorrectionModal .nr-panel {
+ width:min(94%,560px); max-height:90vh; max-height:90dvh; border-radius:21px;
+ color:#1e3150; background:white; padding:0; overflow:hidden; text-align:left;
+}
+.nr-panel header { background:var(--gradient-secondary); color:#fff; padding:16px 54px; text-align:center; }
+.nr-panel header h4 { margin:0 0 3px; font-size:19px; color:inherit; }
+.nr-panel p { margin:0; font-size:13px; line-height:1.55; }
+.nr-panel header .modal-exit-btn { top:11px; left:10px; width:44px; height:44px; background:#0002; box-shadow:none; }
+.nr-panel .nr-tools, .nr-actions, .nr-title, .nr-bottom { display:flex; justify-content:space-between; align-items:center; gap:6px; }
+.nr-panel .nr-tools { padding:3px 12px; }
+.nr-panel .nr-tools button[data-act], .nr-panel .nr-actions button[data-act] { border-color:transparent; background:none; padding:6px; font-size:13px; }
+.nr-panel .nr-list { background:#f3f6fb; overflow-y:auto; overscroll-behavior:contain; padding:12px; min-height:0; }
+.nr-panel article { background:white; padding:13px 14px 5px; border-radius:15px; border:1px solid #dee5f1; overflow-wrap:anywhere; }
+.nr-panel article + article { margin-top:10px; }
+.nr-title b { font-size:17px; }
+.nr-title span { flex:none; font-size:12px; color:#4b5795; }
+.nr-panel .nr-source { color:#64728b; margin:5px 0 1px; white-space:pre-line; }
+.nr-panel .nr-why { color:#915017; }
+.nr-pick { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:8px; margin-top:10px; }
+.nr-panel button[data-act][aria-pressed=true] { background:#eaf0ff; color:#314f9a; border-color:#6481da; }
+.nr-panel button[data-act=remove] { color:#af3545; }
+.nr-panel button[data-act=remove][aria-pressed=true] { color:#98253a; border-color:#ed9ba4; background:#fff1f0; }
+.nr-panel .nr-edit { font:inherit; font-size:16px; width:100%; min-height:44px; padding:8px; border-radius:10px; border:1px solid #8b9cc6; margin-bottom:8px; }
+.nr-panel footer { border-top:1px solid #e5eaf4; padding:10px 14px max(12px,env(safe-area-inset-bottom)); color:#586882; }
+.nr-panel footer p { margin-bottom:9px; }
+.nr-panel footer [role=alert] { font-size:13px; color:#a61e32; padding-bottom:6px; }
+.nr-panel footer button { flex:1; }
+.nr-panel #confirmCorrectionBtn, #reviewWarning #reviewBack { background:var(--gradient-secondary); color:white; border:none; flex:2; }
+@media (max-width:355px) {
+ .nr-panel .nr-list { padding:8px; }
+ .nr-panel article { padding:10px 10px 4px; }
+ .nr-panel footer { padding-inline:9px; }
+ .nr-panel button:not(.modal-exit-btn) { padding-inline:6px; font-size:13px; }
+}
+@media (max-height:530px) {
+ .nr-panel header { padding-block:5px; }
+ .nr-panel header .modal-exit-btn { top:3px; }
+ .nr-panel footer { padding-block:5px; }
+ .nr-panel footer p { font-size:12px; margin-bottom:4px; }
+}
 
  /* 已保存名字弹窗样式 */
  .saved-names-search {
@@ -2146,23 +2048,6 @@
  }
 
  /* 增强提取系统移动端适配 */
- .correction-stats {
- flex-direction: column;
- gap: 8px;
- align-items: center;
- }
-
- .names-list-container {
- padding: 16px;
- max-height: 40vh;
- }
-
- .name-controls {
- flex-direction: column;
- align-items: stretch;
- }
-
- .name-actions,
  .saved-name-item .app-list-actions {
  justify-content: center;
  }
@@ -4691,6 +4576,11 @@ html body #typeSuggestList[data-suggestion-owner="surcharge"] {display:none!impo
  <textarea class="extract-result" id="extractOutput" placeholder="粘贴后自动提取，结果将显示在这里"></textarea>
  </div>
 
+ <button type="button" id="reviewNamesBtn" hidden>核对名字</button>
+ <div id="reviewWarning" role="alert" hidden>
+ <span></span>
+ <div><button type="button" id="reviewBack">返回核对</button><button type="button" id="reviewProceed">继续应用</button></div>
+ </div>
  <div class="extract-controls app-action-row">
  <button class="extract-apply-btn app-btn app-btn--success app-btn--lg app-btn--full" id="applyToPeipeiBtn">
  <i class="fas fa-user-plus" aria-hidden="true"><svg class="app-icon"><use href="#app-icon-user-plus"></use></svg></i> 应用到陪陪
@@ -5825,7 +5715,8 @@ class InlineChunkLoader {
  if (!this.data.confirmedNames) this.data.confirmedNames = [];
 
  return names.filter(name => {
- const cleanName = this.cleanName(name);
+ // 兼容只传入字符串的旧接口。带原文的复核路径使用 NameReviewPolicy。
+ const cleanName = NameTextUtils.cleanName(name);
  if (!cleanName) return false;
 
  // 跳过已确认的名字
@@ -5902,6 +5793,11 @@ class InlineChunkLoader {
  let names = this.modelResultsToNames(modelResults);
 
  if (useLearning) names = this.applyLearningSystem(names);
+ // 同一次解析中保留一一对应的片段，学习后的同名合并仍以首项为准。
+ if (options.onRows) {
+ try { options.onRows(modelResults, names); }
+ catch (error) { appLogSilent(error); }
+ }
 
  names = this.uniqueExtractNames(names);
  this.updateStats(names);
@@ -6044,13 +5940,33 @@ class InlineChunkLoader {
    return NameTextUtils.normalizeOutputName(name);
   }
 
+ // 与学习索引同时失效，绝不写入持久化名单。按需向前扫描，首项命中时无需清洗后面的名字。
+ findConfirmedByOutputKey(key) {
+ const memory = this.getLearningIndexes();
+ if (!memory.outputNames) {
+   memory.outputNames = { first: new Map(), remaining: memory.confirmedSet.values() };
+ }
+ const { first, remaining } = memory.outputNames;
+ if (first.has(key)) return first.get(key);
+ // 只登记第一次出现的同键名，保持原 confirmedSet 的命中顺序。
+ for (let item = remaining.next(); !item.done; item = remaining.next()) {
+   const normalized = this.normalizeOutputName(item.value).toLowerCase();
+   if (!first.has(normalized)) first.set(normalized, item.value);
+   if (normalized === key) return item.value;
+ }
+ return null;
+ }
+
  findConfirmedNameHits(text) {
- const memory = this.getConfirmedMemoryIndex();
+ const memory = this.getLearningIndexes();
+ // 子串命中按长度排序并使用另一种清洗规则，不能复用上面的全等键。
+ if (!memory.substringKeys) {
+   memory.substringKeys = memory.namesByLength.map(name => this.compactExtractName(name).toLowerCase());
+ }
  const source = this.compactExtractName(text).toLowerCase();
  const hits = [];
- memory.namesByLength.forEach(name => {
- const key = this.compactExtractName(name).toLowerCase();
- if (key && source.includes(key)) hits.push(name);
+ memory.substringKeys.forEach((key, index) => {
+   if (key && source.includes(key)) hits.push(memory.namesByLength[index]);
  });
  return this.uniqueExtractNames(hits);
  }
@@ -6130,11 +6046,10 @@ class InlineChunkLoader {
 
  // 【修复#11-规则1】清洗后全等豁免：主体（去引号/前缀/emoji装饰）与已确认名完全一致时直接高置信命中，
  // 修复"团小雪🌸"这类带装饰的名字被前缀剥离/强分隔符规则切碎的问题
- const exactCleanKey = this.normalizeOutputName(noPrefix).toLowerCase();
- if (exactCleanKey) {
- const exactCleanMemory = this.getConfirmedMemoryIndex();
- for (const name of exactCleanMemory.confirmedSet) {
- if (this.normalizeOutputName(name).toLowerCase() === exactCleanKey) {
+ const fullMainName = this.normalizeOutputName(noPrefix);
+ if (fullMainName) {
+ const name = this.findConfirmedByOutputKey(fullMainName.toLowerCase());
+ if (name) {
  return {
  name,
  raw: normalizedRaw,
@@ -6146,7 +6061,6 @@ class InlineChunkLoader {
  reasons: ['主体清洗后与已确认名完全一致'],
  candidates: [{ name, score: 96, trace: ['主体清洗后与已确认名完全一致'] }]
  };
- }
  }
  }
 
@@ -6194,15 +6108,14 @@ class InlineChunkLoader {
  const xiao = noPrefix.match(/^(小[\u4e00-\u9fa5]{2})(?:[\u4e00-\u9fa5]{2,})$/u);
  if (xiao) this.addPlayableCandidate(candidates, xiao[1], 36, ['小+双字完整昵称保护']);
 
- this.findConfirmedNameHits(noPrefix).forEach((name, index) => {
+ const memoryHitsForMain = this.findConfirmedNameHits(noPrefix);
+ memoryHitsForMain.forEach((name, index) => {
  this.addPlayableCandidate(candidates, name, 58 - index * 4, [`确认名单命中：${name}`], { memoryHit: true });
  });
 
  // 【修复#11-规则2】完整主体保护：主体清洗后是合理长度的名字（2-6字、不含身份词），且比所有确认名单命中更长时，
  // 主体优先于短的记忆子串命中——修复已确认"小雪"后永远把真实名字"小雪呀"吞成"小雪"的问题
- const fullMainName = this.normalizeOutputName(noPrefix);
  if (fullMainName && fullMainName.length >= 2 && fullMainName.length <= 6 && !this.roleBoundaryModelRe().test(fullMainName)) {
- const memoryHitsForMain = this.findConfirmedNameHits(noPrefix);
  const hasShorterHit = memoryHitsForMain.some(name => this.normalizeOutputName(name).length < fullMainName.length);
  if (hasShorterHit) {
  this.addPlayableCandidate(candidates, fullMainName, 72, ['完整主体名保护：主体比确认名单命中更长，优先完整主体']);
@@ -6298,7 +6211,8 @@ class InlineChunkLoader {
  let segment = this.stripExtractPlatformPrefix(block);
  segment = segment.split(/[，,;；@]/)[0].trim();
  let cut = segment.split(/[👑🥔💐🌸🌹✨💫⭐️🎉🎊🎈🎀❤️💕💖💗💙💚💛💜🧡🤍🖤🐾]/u)[0];
- cut = cut.split(this.roleBoundaryModelRe())[0];
+ // 单独的“歌”只在括号内视为身份，不截断昵称中的“歌”。
+ cut = cut.split(/\(\s*歌\s*\)/u)[0].split(this.roleBoundaryModelRe())[0];
  /* 【8.3.54】@ 后面最常见的形态是「名字 + 一句正文」：@小应 在吗 / @Flora 来。
     原先只有当整段超过 30 字才按空格切，于是正文被当成名字的一部分（小应在吗）。
     这里只处理「空格后面是中文」的情况：拉丁名自带空格的（yu drops）不动，
@@ -6353,6 +6267,11 @@ class InlineChunkLoader {
  // ============================================
 
  cleanName(name) {
+   // 姓名内部的点有区分作用，不能把 A.B 的确认或忽略套给 AB。
+   const text = /[.(（．]/u.test(String(name)) ? this.normalizeLearningText(name) : '';
+   if (/^[\u4e00-\u9fa5A-Za-z0-9-]+(?:\.[\u4e00-\u9fa5A-Za-z0-9-]+)+$/u.test(text)) return text;
+   // 括号残片不能与无备注的另一人共用忽略键。
+   if (/^[\u4e00-\u9fa5A-Za-z0-9.-]+\([\u4e00-\u9fa5A-Za-z0-9.-]*\)?$/u.test(text)) return text;
    return NameTextUtils.cleanName(name);
   }
 
@@ -6375,6 +6294,61 @@ class InlineChunkLoader {
  // 提取服务 - 模型提取链路/修正合并边界
  // ============================================
 
+ // 复核只提供理由和备选，不改模型分数。空理由表示可以直接使用。
+ /** @typedef {{name:string, raw:string, reason:string, suggestion:string, key:string}} ReviewRow */
+ class NameReviewPolicy {
+ /** @param {ReviewRow[]} rows */
+ static pending(rows) { return rows.filter(row => row.reason).length; }
+
+ // 同批大多数带平台标记时，孤立的四字无标记项可能含冠名。只提示，不猜分界。
+ /** @param {{raw:string}[]} results */
+ static hasSharedPrefix(results) {
+ if (results.length < 5) return false;
+ const tagged = results.filter(row => /^(?:see|fl)[.\s:-]/i.test(row.raw)).length;
+ return tagged * 5 >= results.length * 4;
+ }
+
+ /** @param {{raw:string,mode:string,reasons:string[],score:number,needReview:boolean,candidates:{name:string,score:number}[]}} item
+  * @param {string} name @param {boolean} known @returns {ReviewRow} */
+ static describe(item, name, known, clustered = false) {
+ const raw = item.raw || name;
+ const row = { name, raw, key: name, reason: '', suggestion: '' };
+ if (known) return row;
+ const flag = (reason, suggestion = '') => {
+ row.reason = reason;
+ if (suggestion && suggestion !== name) row.suggestion = suggestion;
+ return row;
+ };
+ const candidates = item.candidates || [];
+ const alternative = candidates[1];
+ const body = NameTextUtils.stripExtractPlatformPrefix(raw);
+ const color = body.match(/^([^\s]+?)\s+(?:红|橙|黄|绿|青|蓝|紫|粉|白|黑|灰)色(?:\s|$)/u);
+ if (color) return flag('颜色可能是备注，也可能属于名字', color[1]);
+ if (item.mode === 'chain' && /^\d+[\u4e00-\u9fa5]/u.test(name)) {
+ return flag('开头的数字可能是接龙序号', name.replace(/^\d+/, ''));
+ }
+ if (/^see[\u4e00-\u9fa5]/i.test(name)) {
+ const shorter = candidates.find(c => /^see[\u4e00-\u9fa5]/i.test(c.name) && c.name.length < name.length);
+ return flag('平台前缀和昵称连在了一起', (shorter?.name || name).slice(3));
+ }
+ if (/[()（）]/u.test(name)) return flag('括号里可能是备注或身份', name.split(/[(（]/u)[0]);
+ if (/^.{2,}[技娱派]$/u.test(name)) return flag('末字可能是身份标记', name.slice(0,-1));
+ if (item.reasons?.some(s => s.includes('重复核心名')) && alternative?.name === name + name) {
+ // 例如把重复的字母拆成半个昵称。学习完整片段，避免把真正的短名一并改掉。
+ row.key = alternative.name;
+ return flag('重复片段可能是完整昵称', alternative.name);
+ }
+ if (clustered && raw === name && /^[\u4e00-\u9fa5]{4}$/u.test(name)) {
+ return flag('同批多数昵称带平台前缀，这一项可能含冠名');
+ }
+ if (name.length === 1) return flag('只提取到一个字，请对照原文');
+ if (alternative && Math.abs(item.score - alternative.score) <= 8) return flag('有两种接近的读法', alternative.name);
+ if (item.reasons?.some(s => s.includes('非标准来源前缀'))) return flag('开头可能也是名字的一部分', alternative?.name);
+ if (item.needReview || /[\u4e00-\u9fa5]{5,}/u.test(name)) return flag('名字和备注的分界不明确');
+ return row;
+ }
+ }
+
  class ExtractorService {
  constructor(enhancedExtractor = new EnhancedNameExtractor()) {
  this.enhancedExtractor = enhancedExtractor;
@@ -6391,10 +6365,30 @@ class InlineChunkLoader {
  if (!value) return { names: [], source: 'empty' };
 
  try {
- const names = await this.enhancedExtractor.extractNames(value, mode, {
- useLearning: config.useLearningSystem !== false
+ const ex = this.enhancedExtractor;
+ const review = [];
+ const names = await ex.extractNames(value, mode, {
+ useLearning: config.useLearningSystem !== false,
+ onRows: config.review && config.useInteractiveCorrection !== false ? (results, learned) => {
+ const seen = new Set();
+ const clustered = mode === 'pat' && NameReviewPolicy.hasSharedPrefix(results);
+ learned.forEach((value, i) => {
+ const name = ex.compactExtractName(value);
+ const key = name.toLowerCase();
+ if (!key || seen.has(key)) return;
+ seen.add(key);
+ const known = ex.getLearningIndexes().confirmedNameKeys.has(key) || name !== results[i].name;
+ review.push(NameReviewPolicy.describe(results[i], name, known, clustered));
  });
- return { names: this.uniqueNames(names), source: 'model' };
+ } : null
+ });
+ if (config.review && config.useInteractiveCorrection !== false && review.length !== names.length) {
+ // 辅助信息异常时保留全部原结果，避免仅显示半份名单。
+ review.length = 0;
+ names.forEach(name => review.push({ name, raw: name, reason: '原文匹配不完整，请核对', suggestion: '', key: name }));
+ }
+ const output = { names: this.uniqueNames(names), source: 'model' };
+ return config.review ? { ...output, review } : output;
  } catch (error) {
  appLogError('extractorService.modelExtract', error);
  return { names: [], source: 'model_error' };
@@ -10099,217 +10093,210 @@ window.chunkLoader = new InlineChunkLoader(window.__INLINE_CHUNKS_RAW__);
  // 名字修正弹窗（NameCorrectionModal）
  // 职责：名字提取结果的交互式修正界面，承接 EnhancedNameExtractor 的待确认修正流。
  class NameCorrectionModal {
- constructor({ modal, service, renderHtml, clearHtml, showSuccess, setModalState, onBeforeApply }) {
- this.modal = modal;
- this.service = service;
- this.renderHtml = renderHtml;
- this.clearHtml = clearHtml;
- this.showSuccess = showSuccess;
- this.setModalState = setModalState;
- this.onBeforeApply = onBeforeApply; // 应用前回调：用于拍摄学习数据快照，支持"撤销上次删除"
+ constructor({ modal, service, renderHtml, clearHtml, setModalState, onSaved }) {
+ Object.assign(this, { modal, service, renderHtml, clearHtml, setModalState, onSaved });
  this.pendingResolve = null;
- this.currentNames = [];
  }
 
- open(names) {
- const namesToProcess = this.service.uniqueNames(names).sort();
- if (namesToProcess.length === 0) return Promise.resolve([]);
-
+ open(rows) {
+ if (!rows.length || this.pendingResolve) return Promise.resolve([]);
+ this.rows = rows;
+ this.drafts = new Map();
+ this.remaining = NameReviewPolicy.pending(rows);
+ this.onlyIssues = NameReviewPolicy.pending(rows) > 0;
+ this.renderHtml(this.modal, `
+ <div class="correction-modal-content app-modal__panel nr-panel" aria-labelledby="nrTitle">
+ <header><h4 id="nrTitle">核对名字</h4><p aria-live="polite"></p>
+ <button class="modal-exit-btn" type="button" data-modal-close="enhancedCorrectionModal" aria-label="取消核对">×</button></header>
+ <div class="nr-tools"><button type="button" data-act="filter"></button>
+ <button type="button" id="smartAllBtn" data-act="smart">批量采用建议</button></div>
+ <div class="nr-list"></div>
+ <footer><p>只记住主动确认和修改的名字。删除后长期忽略，可在「已保存名字」恢复。</p>
+ <div role="alert" hidden></div>
+ <div class="nr-bottom"><button type="button" id="resetCorrectionBtn" data-act="reset">重置</button>
+ <button type="button" id="cancelCorrectionBtn" data-act="cancel">取消</button>
+ <button type="button" id="confirmCorrectionBtn" data-act="save">确认并应用</button></div></footer>
+ </div>`);
+ const panel = this.modal.querySelector('.nr-panel');
+ this.list = panel.querySelector('.nr-list');
+ this.error = panel.querySelector('[role=alert]');
+ this.renderList();
+ panel.addEventListener('click', event => {
+ const button = event.target.closest('[data-act]');
+ if (button) this.act(button.dataset.act, button.closest('article'));
+ });
+ panel.addEventListener('input', event => {
+ if (!event.target.matches('.nr-edit')) return;
+ const card = event.target.closest('article');
+ this.setChoice(+card.dataset.index, { action: 'edit', value: event.target.value.trim() });
+ this.syncCard(card);
+ this.updateSummary();
+ });
+ panel.addEventListener('keydown', event => {
+ if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229 && event.target.matches('.nr-edit')) {
+ event.preventDefault();
+ event.target.blur();
+ }
+ });
  return new Promise(resolve => {
  this.pendingResolve = resolve;
- this.currentNames = namesToProcess;
- this.renderHtml(this.modal, this.createHTML(namesToProcess));
  this.setModalState(this.modal, true);
- this.bindEvents();
  });
  }
 
  close(result = []) {
- if (this.modal) {
+ const resolve = this.pendingResolve;
+ this.pendingResolve = this.rows = this.list = this.drafts = this.error = null;
  this.setModalState(this.modal, false);
  this.clearHtml(this.modal);
- }
- const resolve = this.pendingResolve;
- this.pendingResolve = null;
- this.currentNames = [];
  if (resolve) resolve(result);
  }
 
- createHTML(names) {
- return `
- <div class="correction-modal-content app-modal__panel">
- <button class="modal-exit-btn" type="button" data-modal-close="enhancedCorrectionModal" aria-label="退出名字修正弹窗">×</button>
- <div class="correction-header">
- <h4><i class="fas fa-magic" aria-hidden="true"><svg class="app-icon"><use href="#app-icon-magic"></use></svg></i> 智能名字修正</h4>
- <div class="subtitle">请检查以下新提取的名字，可以手动修正或确认</div>
- </div>
-
- <div class="correction-stats">
- <div class="stat-item">
- <i class="fas fa-users" aria-hidden="true"><svg class="app-icon"><use href="#app-icon-users"></use></svg></i>
- <span>发现 ${names.length} 个新名字</span>
- </div>
- <div class="stat-item">
- <span>系统会自动记住您的选择</span>
- </div>
- </div>
-
- <div class="names-list-container">
- <div class="list-header">
- <span>名字列表</span>
- <button class="btn-smart-all app-btn app-btn--success" id="smartAllBtn">智能修正全部</button>
- </div>
-
- <div id="namesListContainer">
- ${names.map((name, index) => {
- const safeName = AppTextUtils.escapeHtml(name);
- return `
- <div class="name-item" data-index="${index}">
- <div class="name-original">原始: ${safeName}</div>
- <div class="name-controls">
- <input type="text" class="name-input" value="${safeName}" data-original="${safeName}" placeholder="修正名字...">
- <div class="name-actions">
- <button class="btn-smart app-btn" title="智能修正" aria-label="智能修正" data-index="${index}"><span class="icon-emoji" aria-hidden="true">✨</span></button>
- <button class="btn-delete app-btn" title="删除此名字" aria-label="删除此名字" data-index="${index}">
- <span class="icon-emoji" aria-hidden="true">×</span>
- </button>
- </div>
- </div>
- </div>`;
- }).join('')}
- </div>
- </div>
-
- <div class="correction-footer">
- <div class="footer-actions">
- <button class="btn-confirm app-btn" id="confirmCorrectionBtn">确认并应用</button>
- <button class="btn-cancel app-btn" id="cancelCorrectionBtn">
- <span class="icon-emoji" aria-hidden="true">×</span> 取消
- </button>
- <button class="btn-reset app-btn" id="resetCorrectionBtn">
- <i class="fas fa-redo" aria-hidden="true"><svg class="app-icon"><use href="#app-icon-redo"></use></svg></i> 重置
- </button>
- </div>
- <div class="learning-tip">确认或删除都会被记住：确认后自动应用，删除后不再提取（可在名字管理中恢复）</div>
- </div>
- </div>
- `;
+ suggestion(row) {
+ if (row.suggestion) return row.suggestion;
+ if (!row.reason) return '';
+ const smart = this.service.smartCorrectName(row.name);
+ return smart !== row.name ? smart : '';
  }
 
- bindEvents() {
- const content = this.modal.querySelector('.correction-modal-content');
- if (!content) return;
-
- content.addEventListener('click', e => {
- const target = e.target instanceof Element ? e.target : null;
- if (!target) return;
-
- const smartBtn = target.closest('.btn-smart');
- if (smartBtn) return this.smartCorrectName(parseInt(smartBtn.dataset.index, 10));
-
- const deleteBtn = target.closest('.btn-delete');
- if (deleteBtn) return this.deleteName(parseInt(deleteBtn.dataset.index, 10));
-
- if (target.closest('#smartAllBtn')) return this.smartCorrectAllNames(this.currentNames);
- if (target.closest('#confirmCorrectionBtn')) return this.confirm();
- if (target.closest('#cancelCorrectionBtn')) return this.close([]);
- if (target.closest('#resetCorrectionBtn')) return this.reset();
+ renderList() {
+ const esc = AppTextUtils.escapeHtml;
+ const cards = [];
+ this.rows.forEach((row, i) => {
+ if (this.onlyIssues && !row.reason) return;
+ const suggestion = this.suggestion(row);
+ cards.push(`<article data-index="${i}">
+ <div class="nr-title"><b>${i + 1} · ${esc(row.name)}</b><span></span></div>
+ <p class="nr-source">原文　${esc(row.raw)}</p>
+ ${row.reason ? `<p class="nr-why">${esc(row.reason)}</p>` : ''}
+ <div class="nr-pick"><button type="button" data-act="keep">确认原名</button>
+ ${suggestion ? `<button type="button" data-act="suggest">改为 ${esc(suggestion)}</button>` : ''}</div>
+ <div class="nr-actions"><button type="button" data-act="edit">手动修改</button>
+ <button type="button" data-act="remove">删除并忽略</button></div>
+ <input class="nr-edit" aria-label="修改第 ${i+1} 个名字" autocomplete="off" hidden>
+ </article>`);
  });
-
- content.addEventListener('keydown', e => {
- // 【修复#24 拼音保护】输入法组合期间 Enter 是"上屏候选词"，不能当作"确认修正"
- if (e.isComposing || e.keyCode === 229) return;
- if (e.key !== 'Enter' || !e.target.closest('.name-input')) return;
- e.preventDefault();
- this.confirm();
- });
+ this.renderHtml(this.list, cards.join(''));
+ for (const card of this.list.children) this.syncCard(card);
+ this.list.scrollTop = 0;
+ const filter = this.modal.querySelector('[data-act=filter]');
+ filter.textContent = this.onlyIssues ? '查看全部 ' + this.rows.length + ' 人' : '只看疑点';
+ filter.hidden = !NameReviewPolicy.pending(this.rows);
+ const smart = this.modal.querySelector('#smartAllBtn');
+ smart.hidden = this.list.querySelectorAll('[data-act=suggest]').length < 2;
+ smart.parentElement.hidden = filter.hidden && smart.hidden;
+ this.updateSummary();
  }
 
- smartCorrectName(index) {
- const nameItem = this.modal.querySelector(`.name-item[data-index="${index}"]`);
- const input = nameItem?.querySelector('.name-input');
- if (!input) return;
-
- const originalName = input.dataset.original;
- const correctedName = this.service.smartCorrectName(originalName);
- input.value = correctedName;
- this.showSuccess(`已智能修正: ${originalName} → ${correctedName}`);
+ syncCard(card) {
+ const i = +card.dataset.index;
+ const draft = this.drafts.get(i);
+ const action = draft?.action;
+ card.querySelector('.nr-title span').textContent = action === 'remove' ? '待忽略' :
+ action === 'keep' ? '已选原名' : action ? '待保存' : this.rows[i].reason ? '待核对' : '';
+ for (const b of card.querySelectorAll('[data-act]')) {
+ b.setAttribute('aria-pressed', String(b.dataset.act === action));
+ }
+ const input = card.querySelector('input');
+ if (action === 'edit' && input.hidden) input.value = draft.value;
+ input.hidden = action !== 'edit';
  }
 
- smartCorrectAllNames(originalNames) {
- originalNames.forEach((name, index) => {
- const input = this.modal.querySelector(`.name-item[data-index="${index}"] .name-input`);
- if (input) input.value = this.service.smartCorrectName(name);
- });
- this.showSuccess('已智能修正全部名字');
+ updateSummary() {
+ this.error.hidden = true;
+ this.modal.querySelector('header p').textContent = `共 ${this.rows.length} 人 · ${this.remaining} 个疑点待核对`;
  }
 
- deleteName(index) {
- const nameItem = this.modal.querySelector(`.name-item[data-index="${index}"]`);
- if (nameItem) {
- nameItem.remove();
- this.showSuccess(`已删除“${this.currentNames[index] ?? '该名字'}”，重置可恢复`);
- }
- }
-
- // 汇总弹窗编辑结果：保留的名字、删除的名字、实际修改数
- // 删除途径有二：点击 × 移除该行；或把输入框清空——两者都代表"不要这个名字"
- getCorrectionResult() {
- const kept = [];
- const deleted = [];
- const pendingConfirm = [];
- let modifiedCount = 0;
-
- this.currentNames.forEach((original, index) => {
- const input = this.modal.querySelector(`.name-item[data-index="${index}"] .name-input`);
- if (!input) {
- deleted.push(original);
- return;
- }
- const name = input.value.trim();
- if (!name) {
- deleted.push(original);
- return;
+ setChoice(index, draft) {
+ const wasChosen = this.drafts.has(index);
+ if (draft) this.drafts.set(index, draft);
+ else this.drafts.delete(index);
+ if (this.rows[index].reason) this.remaining += Number(wasChosen) - Number(Boolean(draft));
  }
 
- kept.push(name);
- if (name !== original) modifiedCount++;
- pendingConfirm.push({ name, original });
- });
-
- // 先写忽略（删除），再确认保留的名字；confirmName 会解除与其同名的忽略记录，
- // 两趟写入避免"同一名字既被删又被改出来"时因行序不同产生矛盾状态
- this.service.uniqueNames(deleted).forEach(name => {
- this.service.enhancedExtractor.ignoreName(name, { persist: false });
- });
- pendingConfirm.forEach(({ name, original }) => {
- if (name !== original) {
- this.service.enhancedExtractor.learnFromCorrection(original, name, { persist: false });
+ act(action, card) {
+ if (action === 'save') return this.confirm();
+ if (action === 'cancel') return this.close();
+ if (action === 'reset') { this.drafts.clear(); this.remaining = NameReviewPolicy.pending(this.rows); return this.renderList(); }
+ if (action === 'filter') { this.onlyIssues = !this.onlyIssues; return this.renderList(); }
+ if (action === 'smart') {
+ for (const node of this.list.querySelectorAll('[data-act=suggest]')) {
+ const item = node.closest('article');
+ const i = +item.dataset.index;
+ if (!this.drafts.has(i)) {
+ this.setChoice(i, { action: 'suggest', value: this.suggestion(this.rows[i]) });
+ this.syncCard(item);
  }
- this.service.enhancedExtractor.confirmName(name, original, 'interactive', { persist: false });
- });
+ }
+ return this.updateSummary();
+ }
+ const i = +card.dataset.index;
+ const row = this.rows[i];
+ const old = this.drafts.get(i);
+ if (old?.action === action) this.setChoice(i, null);
+ else this.setChoice(i, { action, value: action === 'suggest' ? this.suggestion(row) : row.name });
+ this.syncCard(card);
+ this.updateSummary();
+ const input = card.querySelector('input');
+ if (!input.hidden) { input.focus(); input.select(); }
+ }
 
- return {
- kept: this.service.uniqueNames(kept).sort(),
- deleted: this.service.uniqueNames(deleted),
- modifiedCount
- };
+ report(message, index) {
+ this.error.textContent = message;
+ this.error.hidden = false;
+ if (index != null && this.onlyIssues && !this.rows[index].reason) {
+ this.onlyIssues = false;
+ this.renderList();
+ this.error.hidden = false;
+ }
+ const card = this.list.querySelector('[data-index="' + index + '"]');
+ card?.scrollIntoView({ block: 'nearest' });
  }
 
  confirm() {
- if (typeof this.onBeforeApply === 'function') {
- try { this.onBeforeApply(); } catch (error) { appLogSilent(error); }
+ if (!this.drafts.size) return this.close();
+ const ex = this.service.enhancedExtractor;
+ const kept = new Map();
+ const removed = [];
+ const confirmed = [];
+ for (const [i, row] of this.rows.entries()) {
+ const draft = this.drafts.get(i);
+ const value = draft ? draft.value : row.name;
+ const key = value.toLowerCase();
+ if (draft?.action === 'remove') {
+ if (!ex.cleanName(row.name)) return this.report('无法记住这个符号，请在结果框中移除。', i);
+ removed.push(row.name);
+ continue;
  }
- const result = this.getCorrectionResult();
- this.service.enhancedExtractor.saveData();
- this.close(result);
+ if (draft) {
+ if (!value || /\s/u.test(value) || !ex.cleanName(value)) {
+ return this.report(`第 ${i + 1} 项请填一个名字，删除请点“删除并忽略”。`, i);
  }
-
- reset() {
- // 重新渲染整个列表：被删除的行也一并恢复，保证"重置"回到弹窗初始状态
- this.renderHtml(this.modal, this.createHTML(this.currentNames));
- this.bindEvents();
- this.showSuccess('已重置所有名字');
+ if (value !== row.name && ex.cleanName(value) !== value) {
+ return this.report(`第 ${i + 1} 项含无法保存的符号，请检查。首次提取的结果也可在结果框直接修改。`, i);
+ }
+ confirmed.push({ name: value, original: row.key });
+ }
+ if (!kept.has(key) || draft) kept.set(key, draft
+ ? { name: value, key: value, raw: row.raw, reason: '', suggestion: '' } : row);
+ }
+ // 先验证整批，后写入。两行合并成同一人时保留首个位置，明确保留优先。
+ const retainedKeys = new Set([...kept.values()].map(r => ex.cleanName(r.name).toLowerCase()));
+ const before = ex.snapshotData();
+ for (const name of removed) {
+ if (!retainedKeys.has(ex.cleanName(name).toLowerCase())) ex.ignoreName(name, { persist:false });
+ }
+ for (const { name, original } of confirmed) {
+ if (name !== original) ex.learnFromCorrection(original, name, { persist:false });
+ ex.confirmName(name, original, 'interactive', { persist:false });
+ }
+ if (!ex.saveData()) {
+ ex.data = before;
+ ex.markLearningCollectionsDirty();
+ return this.report('保存失败，选择已保留，请重试。');
+ }
+ this.onSaved(before);
+ this.close({ rows: [...kept.values()] });
  }
  }
 
@@ -19805,14 +19792,28 @@ class PriceMemoryFeature extends FeatureBase {
  const clickActions = [
  [this.el.extractTriggerBtn, () => this.openExtractModal()],
  [this.el.pasteBtn, () => this.pasteFromClipboard()],
+ [this.el.reviewNamesBtn, () => this.reviewNames()],
+ [this.el.reviewBack, () => this.reviewNames()],
+ [this.el.reviewProceed, () => this.applyToPeipei(true)],
  [this.el.applyToPeipeiBtn, () => this.applyToPeipei()],
  [this.el.patModeBtn, () => this.switchExtractMode('pat')],
  [this.el.atModeBtn, () => this.switchExtractMode('at')],
  [this.el.chainModeBtn, () => this.switchExtractMode('chain')]
  ];
  clickActions.forEach(([element, handler]) => this._eventScope.on(element, 'click', handler));
- this._eventScope.on(this.el.extractInput, 'input', this.debounce(() => this.extractNames(), 300));
- this._eventScope.on(this.el.extractOutput, 'input', () => this.updateExtractCount());
+ const delayedExtract = this.debounce(id => {
+ if (id === this.extractRequestSeq) this.extractNames();
+ }, 300);
+ this._eventScope.on(this.el.extractInput, 'input', () => {
+ this.invalidateReview();
+ this.commitExtractOutput([]);
+ delayedExtract(this.extractRequestSeq);
+ });
+ this._eventScope.on(this.el.extractOutput, 'input', () => {
+ this.extractRequestSeq++;
+ this.reconcileReview();
+ this.updateExtractCount();
+ });
  this._eventScope.on(this.el.savedNamesSearchInput, 'input', this.debounce(() => this.handleSavedNamesSearchInput(), 80));
  this._eventScope.on(this.el.savedNamesAddBtn, 'click', () => this.handleSavedNamesAdd());
  this._eventScope.on(this.el.savedNamesAddInput, 'keydown', event => {
@@ -19829,6 +19830,7 @@ class PriceMemoryFeature extends FeatureBase {
  }
 
  unbindEvents() {
+ this.invalidateReview();
  this._eventScope.clear();
  return true;
  }
@@ -19889,16 +19891,17 @@ submitNamesToPeiPei(namesText, { message = '已应用到陪陪输入框', closeE
  }
 
 extractNames() {
+ this.invalidateReview();
  const text = this.el.extractInput.value.trim();
  const mode = this.currentExtractMode;
- const requestMeta = { id: ++this.extractRequestSeq, text, mode };
+ const requestMeta = { id: this.extractRequestSeq, text, mode };
 
  if (!text) {
  this.commitExtractOutput([]);
  return;
  }
 
- this.extractorService.extract(text, mode, this.extractionConfig)
+ this.extractorService.extract(text, mode, { ...this.extractionConfig, review: true })
  .then(result => this.applyExtractResult(result, requestMeta))
  .catch(error => {
  if (!this.isCurrentExtractRequest(requestMeta)) return;
@@ -19929,39 +19932,48 @@ applyExtractResult(result, requestMeta) {
  return;
  }
 
- const namesToConfirm = this.extractorService.getNamesToConfirm(names, {
- ...this.extractionConfig,
- mode: requestMeta.mode
- });
- if (!namesToConfirm.length) {
+ const rows = result.review || [];
+ const included = ignoredCount ? new Set(names) : null;
+ this.reviewRows = included ? rows.filter(row => included.has(row.name)) : rows;
+ const pending = NameReviewPolicy.pending(this.reviewRows);
  this.commitExtractOutput(names, {
- message: `已提取 ${names.length} 个名字（${modeText}）${ignoredSuffix}`
+ message: pending ? '' : `已提取 ${names.length} 个名字（${modeText}）${ignoredSuffix}`
  });
- return;
+ this.refreshReview(pending);
+ if (pending) this.reviewNames();
  }
 
- this.openEnhancedCorrectionModal(namesToConfirm).then(modalResult => {
- if (!this.isCurrentExtractRequest(requestMeta)) return;
- // 兼容旧数组返回（取消路径 close([])）
- const correctedNames = Array.isArray(modalResult) ? modalResult : (modalResult?.kept || []);
- const deletedNames = Array.isArray(modalResult) ? [] : (modalResult?.deleted || []);
- const modifiedCount = Array.isArray(modalResult) ? 0 : (Number(modalResult?.modifiedCount) || 0);
-
- if (correctedNames.length > 0 || deletedNames.length > 0) {
- const finalNames = this.mergeNamesWithCorrections(names, correctedNames, deletedNames);
- const parts = [];
- if (modifiedCount > 0) parts.push(`${modifiedCount}个已修正`);
- if (deletedNames.length > 0) parts.push(`${deletedNames.length}个已删除`);
- this.commitExtractOutput(finalNames, {
- message: `已处理 ${finalNames.length} 个名字${parts.length ? `（${parts.join('，')}）` : ''}${ignoredSuffix}`
- });
- return;
+invalidateReview() {
+ this.extractRequestSeq++;
+ if (this.correctionModal?.pendingResolve) this.correctionModal.close();
+ this.reviewRows = [];
+ this.refreshReview();
  }
 
- this.commitExtractOutput(names, {
- message: `已提取 ${names.length} 个名字（用户取消修正）${ignoredSuffix}`
- });
- });
+refreshReview(count = NameReviewPolicy.pending(this.reviewRows)) {
+ this.el.reviewWarning.hidden = true;
+ this.el.reviewNamesBtn.hidden = !this.reviewRows.length;
+ this.el.reviewNamesBtn.textContent = count ? '核对名字 · ' + count + ' 个疑点' : '核对名字';
+ }
+
+reconcileReview() {
+ // 结果框仍可自由编辑。只跟踪还存在的疑点，手写内容不会静默入库。
+ const previous = new Map((this.reviewRows || []).map(row => [row.name, row]));
+ this.reviewRows = this.extractionConfig.useInteractiveCorrection === false ? [] :
+ this.getExtractOutputText().split(/\s+/).filter(Boolean).map(name =>
+ previous.get(name) || { name, raw: name, key: name, reason: '', suggestion: '' });
+ this.refreshReview();
+ }
+
+async reviewNames() {
+ if (!this.reviewRows?.length || this.correctionModal?.pendingResolve) return;
+ this.el.reviewWarning.hidden = true;
+ const rows = this.reviewRows;
+ const result = await this.openEnhancedCorrectionModal(rows);
+ if (this.reviewRows !== rows || !result?.rows) return;
+ this.reviewRows = result.rows;
+ this.commitExtractOutput(result.rows.map(row => row.name));
+ this.refreshReview();
  }
 
 mergeNamesWithCorrections(originalNames, correctedNames, deletedNames = []) { return this.extractorService.mergeNamesWithCorrections(originalNames, correctedNames, deletedNames); }
@@ -20246,8 +20258,8 @@ switchExtractMode(mode) {
  this.el.extractModeInfo.textContent = modeMeta[mode].info;
  this.el.extractInput.placeholder = `请粘贴包含${modeMeta[mode].target}格式的内容`;
 
+ // 选中态和说明栏已反馈模式，避免浮层盖住复核控件。
  if (this.el.extractInput.value.trim()) this.extractNames();
- this.showSuccess(`已切换到${modeMeta[mode].label}提取模式`);
  }
 
 appendExtractInputText(text) {
@@ -20281,7 +20293,7 @@ async pasteFromClipboard() {
  }
  }
 
-async applyToPeipei() {
+async applyToPeipei(proceed = false) {
  try {
  const extractedNames = this.getExtractOutputText();
 
@@ -20290,6 +20302,15 @@ async applyToPeipei() {
  return;
  }
 
+ const pending = NameReviewPolicy.pending(this.reviewRows || []);
+ if (pending && !proceed) {
+ this.el.reviewWarning.querySelector('span').textContent = '还有 ' + pending + ' 个疑点。已保存的修改会保留，其余按当前结果应用。';
+ this.el.reviewWarning.hidden = false;
+ this.el.reviewBack.focus();
+ this.el.reviewWarning.scrollIntoView({ block: 'nearest' });
+ return;
+ }
+ this.el.reviewWarning.hidden = true;
  this.submitNamesToPeiPei(extractedNames, {
  message: '已应用到陪陪输入框',
  closeExtractModal: true
@@ -20300,6 +20321,7 @@ async applyToPeipei() {
  }
 
 openExtractModal() {
+ this.invalidateReview();
  this.openModal(this.el.extractModal);
 
  this.el.extractInput.value = '';
@@ -20311,6 +20333,7 @@ openExtractModal() {
  }
 
 closeExtractModal() {
+ this.invalidateReview();
  this.closeModal(this.el.extractModal);
  }
 
@@ -22899,9 +22922,8 @@ this.scheduleLazyFeatureLoad();
  service: this.extractorService,
  renderHtml: (modal, html) => this.setRenderedHtml(modal, html),
  clearHtml: modal => this.uiRender.clearRenderedHtml(modal),
- showSuccess: message => this.showSuccess(message),
  setModalState: (modal, visible) => this.uiRender.setModalState(modal, visible),
- onBeforeApply: () => this.captureLearningSnapshot()
+ onSaved: snapshot => { this.learningUndoSnapshot = snapshot; this.updateLearningUndoButton(); }
  });
  }
 
@@ -22919,7 +22941,7 @@ this.scheduleLazyFeatureLoad();
  'customRatioTitle', 'customGroupRatio', 'customPlatformRatio', 'customEarningRatio',
  'saveUseRatioBtn', 'saveRatioBtn', 'resetRatioBtn', 'ratioSum', 'ratioSumValue', 'ratioCardsContainer',
  'ratioModeSelector', 'ratioHint', 'extractTriggerBtn', 'extractModal', 'extractInput', 'extractOutput',
- 'applyToPeipeiBtn', 'extractCount', 'extractCountValue',
+ 'reviewNamesBtn', 'reviewWarning', 'reviewBack', 'reviewProceed', 'applyToPeipeiBtn', 'extractCount', 'extractCountValue',
  'patModeBtn', 'atModeBtn', 'chainModeBtn', 'extractModeInfo', 'pasteBtn', 'openSavedNamesBtn', 
  'bossSuggestList',
  'confirmModal', 'confirmMessage', 'confirmYes', 'confirmNo',
