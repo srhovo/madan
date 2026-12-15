@@ -10,7 +10,7 @@
 #   bash tests/run-all.sh --require-package # 当前版本没有对应 zip 即判失败（CI/发版用）
 #   bash tests/run-all.sh --release-flow   # 发版流程中调用：允许「zip 刚生成尚未 git add」
 #
-# 可用 --only 值: engine | chunk | inline | rootsync | settlement | preview | arch | chain | dom | combo | fullchain | mutate | giftcombo | package | otaguard | version | alias | aliasui | historyrefill | hints | giftqty | hintlayout | giftfill | giftfillui | multilibrary | metalayout | ruleid | seasonpair | reg854 | amountprop | xss | uiadapt | anchors
+# 可用 --only 值: engine | chunk | inline | rootsync | settlement | preview | arch | chain | dom | combo | fullchain | mutate | giftcombo | package | otaguard | version | alias | aliasui | historyrefill | hints | giftqty | hintlayout | giftfill | giftfillui | multilibrary | metalayout | ruleid | seasonpair | reg854 | amountprop | xss | uiadapt | dashboard | anchors
 #
 # 退出码: 0 全通过 / 1 有套件失败
 set -u
@@ -590,6 +590,16 @@ if ! should_skip uiadapt; then
   line=$(echo "$out" | grep -oE "通过 [0-9]+ / 失败 [0-9]+" | tail -1)
   [ -z "$line" ] && line=$(echo "$out" | grep -oE "全部通过.*" | tail -1)
   run_suite uiadapt "界面可用性与平板自适应" $rc "${line:-无输出}"
+fi
+
+# Cloudflare 私人统计页，独立于 App 和 OTA。
+if ! should_skip dashboard; then
+  echo
+  echo "── 使用统计面板 dashboard.mjs ──────────────────────────────────"
+  out=$(node tests/dashboard.mjs 2>&1)
+  rc=$?
+  echo "$out" | tail -10
+  run_suite dashboard "使用统计面板" "$rc" "$(echo "$out" | tail -1)"
 fi
 
 # ── [30/30] 源码锚点体检（变异测试的定位是否还可靠）──────────────────
