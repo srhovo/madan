@@ -4,7 +4,7 @@
  <!-- 主要结构：顶部说明区 / 输入与提取区 / 订单结果区 / 历史记录区 / 老板与单价记忆库 / 数据备份迁移 -->
  <meta charset="UTF-8">
  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
- <title>码单器8.4.51</title>
+ <title>码单器8.4.52</title>
  <style>
  :root {
  /* 颜色变量 */
@@ -1447,7 +1447,7 @@
  .custom-ratio-content,
  .extract-content, .correction-modal-content,
  .duration-calc-content, .saved-names-content { height: auto; max-height: 88vh; }
- .custom-ratio-content { max-width: 960px; }
+
  .extract-content, .correction-modal-content { max-width: 760px; }
  .duration-calc-content, .saved-names-content { max-width: 560px; }
 
@@ -1461,114 +1461,7 @@
  display: flex; flex-direction: column;
  }
 
- .ratio-form {
- background: var(--color-bg-light); border-radius: var(--border-radius-lg); padding: var(--spacing-md) var(--spacing-lg) var(--spacing-lg) var(--spacing-lg);
- margin-bottom: var(--spacing-md); border: 1px solid var(--color-border-light); flex-shrink: 0;
- }
-
- .ratio-form h4 { margin-bottom: var(--spacing-md); color: var(--color-text); font-size: var(--font-size-xl); text-align: center; }
-
- .ratio-mode-selector {
- margin-bottom: var(--spacing-lg); padding: var(--spacing-md); background: var(--color-bg-info);
- border-radius: var(--border-radius-md); border: 1px solid var(--color-border-light);
- }
-
- .ratio-mode-selector label { display: flex; align-items: center; cursor: pointer; font-size: var(--font-size-base); }
- .ratio-mode-selector input[type="radio"] { margin-right: var(--spacing-xs); cursor: pointer; }
- .ratio-mode-selector.disabled { opacity: 0.7; pointer-events: none; }
-
- .ratio-mode-title {
- font-weight: var(--font-weight-semibold); margin-bottom: var(--spacing-sm); color: var(--color-text); font-size: var(--font-size-md);
- }
-
- .ratio-mode-options { display: flex; gap: var(--spacing-lg); }
- .ratio-inputs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--spacing-md); margin-bottom: var(--spacing-lg); }
- .ratio-input-group { display: flex; flex-direction: column; }
-
- .ratio-input-group label {
- margin-bottom: var(--spacing-xs); font-weight: var(--font-weight-semibold); color: var(--color-text); font-size: var(--font-size-base);
- }
-
- .ratio-input {
- padding: var(--spacing-md) var(--spacing-lg); border: 1px solid var(--color-border); border-radius: var(--border-radius-md);
- font-family: inherit; font-size: var(--font-size-lg); transition: all var(--transition-base); background: var(--color-white);
- -webkit-appearance: none; appearance: none;
- }
-
- .ratio-sum {
- text-align: center; font-size: var(--font-size-lg); margin-bottom: var(--spacing-lg); padding: var(--spacing-md);
- background: var(--color-white); border-radius: var(--border-radius-md); border: 1px solid var(--color-border-light);
- transition: all var(--transition-base);
- }
-
- .ratio-sum.success { color: var(--color-success-end); background: var(--color-bg-success); border-color: var(--color-success-end); }
- .ratio-sum.error { color: var(--color-danger-start); background: var(--color-bg-danger); border-color: var(--color-danger-end); }
-
- .custom-ratio-cards { margin-top: var(--spacing-lg); flex-grow: 1; display: flex; flex-direction: column; min-height: 0; }
-
- .custom-ratio-cards h4 { margin-bottom: var(--spacing-sm); color: var(--color-text); font-size: var(--font-size-xl); flex-shrink: 0; text-align: center; }
-
- .cards-container {
- display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--spacing-md); flex-grow: 1;
- overflow-y: auto; padding: var(--spacing-sm); align-content: start;
- }
-
- .ratio-card {
- background: var(--color-white); border-radius: var(--border-radius-lg); padding: var(--spacing-lg); box-shadow: var(--shadow-lg);
- border: 2px solid var(--color-border-light); transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1); cursor: pointer;
- user-select: none; position: relative; overflow: hidden; transform: perspective(1000px) rotateY(-3deg) rotateX(1deg);
- transform-style: preserve-3d;
- }
-
- .ratio-card:nth-child(even) { transform: perspective(1000px) rotateY(3deg) rotateX(-1deg); }
-
- .ratio-card:hover {
- transform: perspective(1000px) rotateY(0deg) rotateX(0deg) translateY(-8px); box-shadow: 0 12px 25px rgba(0, 0, 0, 0.15);
- border-color: var(--color-primary); z-index: 2;
- }
-
- .ratio-card.active {
- border-color: var(--color-success-start); background: var(--color-bg-success); box-shadow: 0 6px 18px rgba(46, 204, 113, 0.3);
- transform: perspective(1000px) rotateY(0deg) rotateX(0deg) scale(1.02);
- }
-
- .ratio-card.active::before {
- content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 4px; background: var(--gradient-success);
- border-radius: var(--border-radius-lg) var(--border-radius-lg) 0 0;
- }
-
- .ratio-card.active::after {
- content: '当前使用'; position: absolute; top: 8px; right: 8px; background: var(--color-success-start);
- color: var(--color-white); font-size: var(--font-size-xs); padding: 2px 8px; border-radius: var(--border-radius-pill);
- font-weight: var(--font-weight-semibold);
- }
-
- .ratio-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--spacing-md); }
- .ratio-card-name { font-weight: var(--font-weight-semibold); font-size: var(--font-size-lg); color: var(--color-text); flex-grow: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
- .ratio-card-actions { display: flex; gap: var(--spacing-xs); flex-shrink: 0; }
-
- .ratio-card-values { display: flex; justify-content: space-between; margin-bottom: var(--spacing-sm); font-size: var(--font-size-base); }
-
- .ratio-card-value {
- text-align: center; flex: 1; padding: var(--spacing-sm) 5px; border-radius: var(--border-radius-sm);
- transition: background-color 0.2s ease; background: var(--color-bg-light); margin: 0 4px;
- }
-
- .ratio-card-value:first-child { margin-left: 0; }
- .ratio-card-value:last-child { margin-right: 0; }
- .ratio-card-value:hover { background-color: rgba(44, 62, 80, 0.06); }
- .ratio-card-label { color: var(--color-text-light); font-size: var(--font-size-sm); margin-bottom: var(--spacing-xs); }
- .ratio-card-percent, .saved-name-name { font-weight: var(--font-weight-semibold); color: var(--color-text); font-size: var(--font-size-lg); }
- .ratio-card-timestamp { font-size: var(--font-size-xs); color: var(--color-text-lighter); text-align: right; margin-top: var(--spacing-sm); }
-
- .ratio-card-mode {
- display: inline-block; padding: 2px 8px; border-radius: var(--border-radius-pill); font-size: var(--font-size-xs);
- margin-right: 5px; background: var(--color-bg-info); color: var(--color-info);
- }
-
- .ratio-card-mode.mode1 { background: var(--gradient-primary); color: var(--color-white); }
- .ratio-card-mode.mode2 { background: var(--gradient-danger); color: var(--color-white); }
-
+ .saved-name-name { font-weight: var(--font-weight-semibold); color: var(--color-text); font-size: var(--font-size-lg); }
  .no-cards-message {
  text-align: center; padding: 40px 30px; color: var(--color-text-light); font-style: italic; background: var(--color-bg-light);
  border-radius: var(--border-radius-md); border: 2px dashed var(--color-border); grid-column: 1 / -1; display: flex;
@@ -2175,8 +2068,7 @@
  max-height: calc(100dvh - var(--spacing-xl));
  }
  .app-modal__body,
- .duration-calc-body,
- .ratio-form { padding: var(--spacing-md); }
+ .duration-calc-body { padding: var(--spacing-md); }
  .app-modal__body,
  .duration-calc-body {
  min-height: 0;
@@ -2188,25 +2080,19 @@
  .instructions-head { align-items: stretch; flex-direction: column; }
  .tutorial-video-btn { width: 100%; }
  .app-form-grid--triple,
- .app-form-grid--compact,
- .ratio-inputs { grid-template-columns: 1fr; gap: var(--spacing-sm); }
+ .app-form-grid--compact { grid-template-columns: 1fr; gap: var(--spacing-sm); }
  .discount-paidan-row {  }
  .discount-paidan-row > .input-group { width: 100%; }
  .discount-combo-overlay { min-width: 92px; }
  .app-action-row,
- .ratio-form-actions,
  .mode-selector,
  .extract-controls,
  .action-buttons,
  .footer-actions { flex-direction: column; }
- .ratio-card { transform: perspective(1000px) rotateY(-1deg) rotateX(0.5deg); }
- .ratio-card:nth-child(even) { transform: perspective(1000px) rotateY(1deg) rotateX(-0.5deg); }
- .ratio-card:hover { transform: perspective(1000px) rotateY(0deg) rotateX(0deg) translateY(-4px); }
  .mode-btn { padding: var(--spacing-lg) var(--spacing-sm); }
  .custom-ratio-btn { padding: var(--spacing-lg) var(--spacing-sm); }
  .boss-memory-form,
- .pm-form,
- .cards-container { grid-template-columns: 1fr; }
+ .pm-form { grid-template-columns: 1fr; }
  .pm-library-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
  .pm-library-name { grid-column: 1 / -1; }
  .pm-library-btn { width: 100%; min-width: 0; }
@@ -2230,24 +2116,6 @@
  width: 95%;
  max-height: 90vh;
  }
-
- /* 安卓手机自定义比例面板布局优化 */
- .custom-ratio-content .app-modal__body { padding: var(--spacing-xs); }
- .ratio-form { padding: var(--spacing-sm); margin-bottom: var(--spacing-sm); }
- .ratio-form h4 { margin-bottom: var(--spacing-sm); font-size: var(--font-size-lg); }
- .ratio-mode-selector { margin-bottom: var(--spacing-sm); padding: var(--spacing-sm); }
- .ratio-mode-title { margin-bottom: var(--spacing-xs); font-size: var(--font-size-base); }
- .ratio-mode-options { gap: var(--spacing-md); }
- .ratio-inputs { gap: var(--spacing-xs); margin-bottom: var(--spacing-sm); }
- .ratio-input-group label { font-size: var(--font-size-sm); margin-bottom: 2px; }
- .ratio-input { padding: 8px 12px; font-size: var(--font-size-base); min-height: 38px; }
- .ratio-sum { margin-bottom: var(--spacing-sm); padding: var(--spacing-sm); font-size: var(--font-size-base); }
- .ratio-form-actions { flex-direction: row !important; flex-wrap: nowrap; gap: 8px; }
- .ratio-form-actions .app-btn { flex: 1; min-width: 0; padding: 10px 6px; font-size: var(--font-size-sm); }
- .ratio-form-actions .reset-ratio-btn { flex: 0 0 auto; padding: 10px 12px; }
- .custom-ratio-cards { margin-top: var(--spacing-sm); }
- .custom-ratio-cards h4 { font-size: var(--font-size-lg); margin-bottom: var(--spacing-xs); }
- .cards-container { padding: var(--spacing-xs); gap: var(--spacing-sm); }
 
  /* 确认对话框移动端适配 */
  .confirm-content {
@@ -2898,7 +2766,7 @@ h1 { margin-bottom: 4px; }
  .dp-import-source-actions { grid-template-columns: 1fr 1fr; }
  #dataPortabilityPanel .app-action-row { display: grid; grid-template-columns: 1fr 1fr; }
  .club-select-panel { width: min(96vw, 420px); }
- #dpExportBtn, #dpApplyImportBtn, #dpUndoImportBtn { grid-column: 1 / -1; }
+
  .dp-export-actions { grid-template-columns: 1fr; }
 }
 @media (max-width: 390px) {
@@ -3976,14 +3844,14 @@ body.floating-actions-visible{padding-bottom:calc(82px + env(safe-area-inset-bot
 #floatingActionBar:not(.show) {visibility:hidden}
 
 /* 单价记忆库。用面板自身宽度决定排版，平板横屏窄栏仍可用。 */
-#priceMemPanel {background:white;border-radius:16px;border:1px solid #d4e0eb;min-width:0;overflow:hidden}
-#priceMemPanel [hidden] {display:none!important}
-#priceMemPanel .mem-panel-body{padding:clamp(9px,2.4vw,16px);min-width:0}
-#priceMemPanel #pmLibraryBox{padding:0;border:0;margin:0;min-width:0;background:white;container-type:inline-size;color:#203c56}
-#priceMemPanel #pmLibraryBox *{box-sizing:border-box;min-width:0}
-#priceMemPanel button{font-family:inherit;cursor:pointer;touch-action:manipulation}
-#priceMemPanel button:disabled{cursor:default;opacity:.5}
-#priceMemPanel button:focus-visible{outline:2px solid #127970;outline-offset:-2px}
+:is(#priceMemPanel,#bossMemPanel,#dataPortabilityPanel) {background:white;border-radius:16px;border:1px solid #d4e0eb;min-width:0;overflow:hidden}
+:is(#priceMemPanel,#bossMemPanel,#dataPortabilityPanel) [hidden] {display:none!important}
+:is(#priceMemPanel,#bossMemPanel,#dataPortabilityPanel) .mem-panel-body{padding:clamp(9px,2.4vw,16px);min-width:0}
+:is(#priceMemPanel,#bossMemPanel,#dataPortabilityPanel) #pmLibraryBox{padding:0;border:0;margin:0;min-width:0;background:white;container-type:inline-size;color:#203c56}
+:is(#priceMemPanel,#bossMemPanel,#dataPortabilityPanel) #pmLibraryBox *{box-sizing:border-box;min-width:0}
+:is(#priceMemPanel,#bossMemPanel,#dataPortabilityPanel) button{font-family:inherit;cursor:pointer;touch-action:manipulation}
+:is(#priceMemPanel,#bossMemPanel,#dataPortabilityPanel) button:disabled{cursor:default;opacity:.5}
+:is(#priceMemPanel,#bossMemPanel,#dataPortabilityPanel) button:focus-visible{outline:2px solid #127970;outline-offset:-2px}
 #pmManage {display:flex;align-items:center;justify-content:space-between;gap:6px;border:0;background:none;text-align:left;width:100%;min-height:42px;color:inherit;padding:0}
 .pm-current {display:flex;flex-wrap:wrap;gap:6px;align-items:center;overflow-wrap:anywhere}
 .pm-current small{flex-shrink:0;font-size:11px;line-height:22px;color:#10685d;background:#ddf3ec;border-radius:6px;padding:0 5px;font-weight:600}
@@ -4009,58 +3877,210 @@ body.floating-actions-visible{padding-bottom:calc(82px + env(safe-area-inset-bot
 #pmLibraryBox .pm-library-merge input{height:19px;width:19px}
 #pmLibraryBox .pm-toolbar-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%}
 #pmLibraryBox .pm-toolbar-actions button{padding:4px 1px;font-size:13px;min-height:39px;width:100%;border-radius:9px}
-#pmLibraryBox #pmTabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:3px;gap:3px;overflow:visible;margin:0 0 10px;background:#edf2f7;border:0;border-radius:12px}
-#pmLibraryBox #pmTabs .pm-tab {display:flex;gap:3px;align-items:center;justify-content:center;font-size:14px;border-radius:10px;color:#48617b;padding:5px 1px;min-height:42px;white-space:nowrap;line-height:1.3}
-#pmLibraryBox #pmTabs .pm-tab.active {background:white;color:#244f82;box-shadow:0 1px 5px #244f8221}
+:is(#pmLibraryBox,#bossMemPanel,#dataPortabilityPanel) :is(#pmTabs,#bossMemTabs,#dpTabs) {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:3px;gap:3px;overflow:visible;margin:0 0 10px;background:#edf2f7;border:0;border-radius:12px}
+:is(#pmLibraryBox,#bossMemPanel,#dataPortabilityPanel) :is(#pmTabs,#bossMemTabs,#dpTabs) .pm-tab {display:flex;gap:3px;align-items:center;justify-content:center;font-size:14px;border-radius:10px;color:#48617b;padding:5px 1px;min-height:42px;white-space:nowrap;line-height:1.3}
+:is(#pmLibraryBox,#bossMemPanel,#dataPortabilityPanel) :is(#pmTabs,#bossMemTabs,#dpTabs) .pm-tab.active {background:white;color:#244f82;box-shadow:0 1px 5px #244f8221}
 .pm-tally {font-size:12px;font-weight:500;line-height:1.3;font-variant-numeric:tabular-nums}
-#pmLibraryBox .pm-find{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;margin-bottom:10px}
-#pmLibraryBox input.pm-input,#pmLibraryBox select.pm-input{font:400 16px/1.35 'Noto Sans CJK SC',sans-serif;width:100%;height:43px;padding:7px 9px;border:1px solid #c7d5e3;background:#fff;color:#173c5f;box-shadow:none;border-radius:10px}
+:is(#pmLibraryBox,#bossMemPanel) .pm-find{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;margin-bottom:10px}
+:is(#pmLibraryBox,#bossMemPanel) input.pm-input,:is(#pmLibraryBox,#bossMemPanel) select.pm-input{font:400 16px/1.35 'Noto Sans CJK SC',sans-serif;width:100%;height:43px;padding:7px 9px;border:1px solid #c7d5e3;background:#fff;color:#173c5f;box-shadow:none;border-radius:10px}
 #pmLibraryBox input:disabled{background:#ebeff4}
-#pmLibraryBox input::placeholder{font-size:13px;letter-spacing:0;color:#68798a}
-#pmLibraryBox .pm-input:focus{outline:2px solid #477cb7;outline-offset:-1px}
-#pmLibraryBox .pm-create{border-radius:10px;min-height:42px;background:#2d527e;color:#fff;padding:0 12px;border:0;font-size:14px;font-weight:600}
-#pmLibraryBox .pm-create[aria-expanded=true]{background:#e8eff7;color:#254769}
-#pmLibraryBox .pm-create[aria-expanded=false]>span+span,#pmLibraryBox .pm-create[aria-expanded=true]>span:first-child{display:none}
+:is(#pmLibraryBox,#bossMemPanel) input::placeholder{font-size:13px;letter-spacing:0;color:#68798a}
+:is(#pmLibraryBox,#bossMemPanel) .pm-input:focus{outline:2px solid #477cb7;outline-offset:-1px}
+:is(#pmLibraryBox,#bossMemPanel) .pm-create{border-radius:10px;min-height:42px;background:#2d527e;color:#fff;padding:0 12px;border:0;font-size:14px;font-weight:600}
+:is(#pmLibraryBox,#bossMemPanel) .pm-create[aria-expanded=true]{background:#e8eff7;color:#254769}
+:is(#pmLibraryBox,#bossMemPanel) .pm-create[aria-expanded=false]>span+span,:is(#pmLibraryBox,#bossMemPanel) .pm-create[aria-expanded=true]>span:first-child{display:none}
 #pmLibraryBox .pm-range-manager,#pmLibraryBox .pm-extra-manager,#pmLibraryBox .pm-tab-panel{margin:0;padding:0;border:0;animation:none}
-#pmLibraryBox :is(.pm-form-card,.pm-range-body,.pm-extra-body){padding:11px;background:#f3f7fb;border:1px solid #d5e1ed;border-radius:12px;margin:0 0 10px;animation:none}
+:is(#pmLibraryBox,#bossMemPanel) :is(.pm-form-card,.pm-range-body,.pm-extra-body){padding:11px;background:#f3f7fb;border:1px solid #d5e1ed;border-radius:12px;margin:0 0 10px;animation:none}
 #pmLibraryBox :is(.pm-form,.pm-range-form,.pm-extra-form){margin:0;background:none;border:0;padding:0}
 #pmLibraryBox .pm-form, #pmLibraryBox .pm-extra-grid,#pmLibraryBox .pm-range-basic-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 #pmLibraryBox .pm-form label,#pmLibraryBox .pm-edit-title{font-weight:600;font-size:13px;line-height:1.55;color:#284763}
 #pmLibraryBox .pm-form label>.pm-input{margin-top:4px}
 #pmLibraryBox .pm-edit-title{margin-bottom:9px}
 #pmLibraryBox .pm-form>:is(:first-child,#pmAliasesLabel,#pmFixedGiftHint,.pm-form-footer),#pmLibraryBox .pm-range-basic-grid>*,#pmLibraryBox .pm-extra-grid>input[type=text],#pmLibraryBox .pm-gift-price-note-row{grid-column:1/-1}
-#pmLibraryBox .pm-form-footer,#pmLibraryBox .pm-extra-footer,#pmLibraryBox .pm-range-actions {display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:7px}
-#pmLibraryBox .pm-form-footer button,#pmLibraryBox .pm-extra-footer button,#pmLibraryBox .pm-range-actions button{font-size:14px;min-height:42px;padding:7px 9px;flex:1 1 auto;border-radius:10px;background:#2c557f;color:white;border:0}
-#pmLibraryBox :is(#pmCancel,#pmRangeCancelBtn,#pmSurchargeCancelBtn,#pmGiftCancelBtn){background:#fff;border:1px solid #c9d6e3;color:#32526f;order:-1;flex:0 1 auto}
+:is(#pmLibraryBox,#bossMemPanel) .pm-form-footer,:is(#pmLibraryBox,#bossMemPanel) .pm-extra-footer,:is(#pmLibraryBox,#bossMemPanel) .pm-range-actions {display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-top:7px}
+:is(#pmLibraryBox,#bossMemPanel) .pm-form-footer button,:is(#pmLibraryBox,#bossMemPanel) .pm-extra-footer button,:is(#pmLibraryBox,#bossMemPanel) .pm-range-actions button{font-size:14px;min-height:42px;padding:7px 9px;flex:1 1 auto;border-radius:10px;background:#2c557f;color:white;border:0}
+:is(#pmLibraryBox,#bossMemPanel) :is(#pmCancel,#pmRangeCancelBtn,#pmSurchargeCancelBtn,#pmGiftCancelBtn,#bossCancelEditBtn){background:#fff;border:1px solid #c9d6e3;color:#32526f;order:-1;flex:0 1 auto}
 #pmLibraryBox .pm-extra-check{flex:1 0 100%;font-size:14px}
 #pmLibraryBox .pm-range-prices{grid-template-columns:48px repeat(2,minmax(0,1fr));gap:6px}
 #pmLibraryBox .pm-range-boundary{gap:7px}
 #pmLibraryBox .pm-gift-grid>input:first-child{grid-column:1}
 #pmLibraryBox .pm-gift-price-note-row{display:grid;grid-template-columns:1fr}
 #pmLibraryBox .pm-gift-note{white-space:normal;font-size:12px}
-#pmLibraryBox :is(.pm-list,.pm-extra-list,.pm-range-list){padding:0;border:0;max-height:min(48vh,440px);margin:0;background:#fff;border-radius:0;width:100%;overflow-y:auto}
-#pmLibraryBox :is(.pm-item,.pm-extra-item,.pm-range-item){border:0;border-top:1px solid #e1e9ef;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:9px 0;background:#fff;border-radius:0;overflow-wrap:anywhere}
-#pmLibraryBox .pm-item-info{background:none;border:0;padding:0 6px 0 1px;text-align:left;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px;color:#183955;line-height:1.45}
-#pmLibraryBox .pm-item-info>*{overflow-wrap:anywhere}
-#pmLibraryBox .pm-row-name{font-size:16px;font-weight:700;grid-column:1/-1}
-.pm-alias-line{grid-column:1/-1;color:#587086;font-size:13px}
-#pmLibraryBox .pm-row-price {font-size:18px;font-weight:700;grid-column:1/-1;color:#12685e}
-.pm-row-price small {font-size:13px;font-weight:500}
-#pmLibraryBox .pm-item-meta{font-size:12px;white-space:normal;color:#63768a;margin:0}
-#pmLibraryBox .pm-use{font-size:12px;font-weight:600;color:#235889}
-#pmLibraryBox .app-list-actions{display:flex;align-items:center;gap:5px}
-#pmLibraryBox .app-list-actions > button{background:#eef3fa;color:#254e7c;border-radius:10px;border:0;width:43px;height:40px;font-size:13px;line-height:1;padding:0;box-shadow:none}
-#pmLibraryBox .app-list-actions > button:last-child{background:#fdf1ef;color:#aa3a30}
+:is(#pmLibraryBox,#bossMemPanel) :is(.pm-list,.pm-extra-list,.pm-range-list,.boss-memory-list){padding:0;border:0;max-height:min(48vh,440px);margin:0;background:#fff;border-radius:0;width:100%;overflow-y:auto}
+:is(#pmLibraryBox,#bossMemPanel) :is(.pm-item,.pm-extra-item,.pm-range-item,.boss-memory-item){border:0;border-top:1px solid #e1e9ef;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;padding:9px 0;background:#fff;border-radius:0;overflow-wrap:anywhere}
+#pmLibraryBox .pm-item-info{background:none;border:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;text-align:left;font:inherit;line-height:inherit;min-height:44px}
+#pmLibraryBox .pm-item-info .pm-extra-item-meta{grid-column:1/-1}
+#pmLibraryBox .pm-item-info .pm-item-meta{color:inherit;font:inherit;margin:0}
+#pmLibraryBox .pm-item-info .pm-use{grid-area:1/2/2/3;color:#2d5a87;font-size:12px;padding:0 2px 0 5px}
+:is(#pmLibraryBox,#bossMemPanel,#customRatioModal) .app-list-actions{display:flex;align-items:center;gap:5px}
+:is(#pmLibraryBox,#bossMemPanel,#customRatioModal) .app-list-actions > button{background:#eef3fa;color:#254e7c;border-radius:10px;border:0;width:43px;height:40px;font-size:13px;line-height:1;padding:0;box-shadow:none}
+:is(#pmLibraryBox,#bossMemPanel,#customRatioModal) .app-list-actions > button:last-child{background:#fdf1ef;color:#aa3a30}
 #pmLibraryBox :is(.pm-range-item-main,.pm-extra-item-main){font-size:15px;white-space:normal}
 #pmLibraryBox :is(.pm-range-item-meta,.pm-extra-item-meta){white-space:normal;line-height:1.55;font-size:13px}
-#pmLibraryBox :is(.pm-empty,.pm-range-empty,#pmFeedback){font-size:14px;text-align:center;padding:23px 8px;color:#536d87;border-radius:10px;background:#f6f9fc;line-height:1.6;overflow-wrap:anywhere}
+:is(#pmLibraryBox,#bossMemPanel) :is(.pm-empty,.pm-range-empty,#pmFeedback,.boss-memory-empty){font-size:14px;text-align:center;padding:23px 8px;color:#536d87;border-radius:10px;background:#f6f9fc;line-height:1.6;overflow-wrap:anywhere}
 @container (max-width:320px){
- #pmLibraryBox .app-list-actions{flex-direction:column}
+ #pmLibraryBox .pm-create{padding-inline:8px}
  #pmLibraryBox .pm-toolbar-actions {grid-template-columns:repeat(2,minmax(0,1fr))}
  #pmLibraryBox #pmTabs .pm-tab {flex-direction:column;gap:1px;font-size:13px;min-height:46px}
  #pmLibraryBox .pm-form,#pmLibraryBox .pm-extra-grid{grid-template-columns:1fr}
- #pmLibraryBox .pm-create{padding-inline:8px}
 }
+
+/* 管理区按容器可用宽度排版。控件与价格库复用，状态与布局在本面板内处理。 */
+:is(#bossMemPanel,#dataPortabilityPanel) .mem-panel-body{container-type:inline-size;color:#203c56}
+:is(#bossMemPanel,#dataPortabilityPanel) :is(#bossMemTabs,#dpTabs){grid-template-columns:repeat(2,minmax(0,1fr))}
+:is(#bossMemPanel,#dataPortabilityPanel) :is(button,.app-btn):not(:disabled):hover{transform:none;filter:none}
+#bossMemPanel #bossMemForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#bossMemForm label{font-size:13px;font-weight:600;color:#284763;min-width:0}
+#bossMemForm input{display:block;margin-top:5px;min-width:0}
+#bossMemForm label:first-child,#bossMemForm .pm-form-footer{grid-column:1/-1}
+#bossMemPanel .boss-memory-info{min-width:0}
+#bossMemPanel .boss-memory-name{font-size:15px;line-height:1.5;color:var(--color-text);margin:0 0 3px}
+#bossMemPanel .boss-memory-details{font-size:13px;line-height:1.55;margin:0;color:var(--color-text-light)}
+#bossMemPanel .boss-memory-info>*{white-space:normal;overflow-wrap:anywhere}
+#bossMemPanel .app-list-actions .recent-boss-save{color:#0d695d;background:#e3f6f1}
+#bossMemPanel .app-list-actions .recent-boss-save.is-saved{color:#3e607e;background:#edf3f9}
+:is(#bossMemPanel,#pmLibraryBox,#customRatioModal) .app-list-actions>button{flex:none;transform:none;min-width:0}
+@container (max-width:300px){
+ #bossMemPanel #bossMemForm{grid-template-columns:1fr}
+ #bossMemPanel .pm-create{padding-inline:8px}
+ #recentBossList .boss-memory-item{grid-template-columns:minmax(0,1fr)}
+ #recentBossList .app-list-actions{justify-self:end}
+}
+@container (max-width:218px){
+ :is(#pmLibraryBox,#bossMemPanel) :is(.pm-item,.pm-range-item,.pm-extra-item,.boss-memory-item){grid-template-columns:minmax(0,1fr)}
+ :is(#pmLibraryBox,#bossMemPanel) .app-list-actions{justify-self:end}
+}
+/* 备份工作区 */
+#dataPortabilityPanel .dp-health{padding:0 0 0 3px;margin:0 0 6px;background:none;border:0;font-size:13px;color:#47627a}
+#dataPortabilityPanel .dp-health-text{white-space:normal;overflow-wrap:anywhere}
+#dataPortabilityPanel .dp-health[data-level=error]{color:#a43329}
+#dataPortabilityPanel .dp-health-copy{min-height:40px;font-size:13px;border:none;background:none;color:#265c8d;padding:4px}
+#dataPortabilityPanel .pm-tab-panel{padding:0;margin:0;animation:none}
+#dataPortabilityPanel .dp-caption{display:block;font-weight:600;font-size:14px;margin:13px 0 7px}
+#dataPortabilityPanel .dp-textarea{display:block;padding:10px;min-height:84px;font-size:16px;line-height:1.4;border:1px solid #c7d5e3;border-radius:10px;color:#193a56}
+#dataPortabilityPanel .dp-textarea::placeholder{font-size:13px;color:#68798a}
+#dataPortabilityPanel .dp-export-actions,#dataPortabilityPanel .app-action-row,#dataPortabilityPanel .dp-import-mode,#dataPortabilityPanel .dp-import-source-actions{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;margin-top:10px}
+#dataPortabilityPanel .dp-import-mode{margin:0;grid-template-columns:1.2fr 1fr}
+#dataPortabilityPanel .dp-export-actions{grid-template-columns:1.45fr 1fr;align-items:start}
+#dataPortabilityPanel .app-btn{display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1.4;font-weight:600;min-width:0;width:100%;min-height:43px;box-shadow:none;border-radius:10px;border:1px solid #c9d6e3;background:white;color:#315375;padding:7px 4px;white-space:normal;cursor:pointer}
+#dataPortabilityPanel :is(#dpApplyImportBtn,#dpExportBtn){background:#2d527e;color:white;border-color:transparent}
+#dataPortabilityPanel .app-btn:disabled{opacity:1;cursor:default;background:#eef3f8;color:#65788a;border:1px solid #e1e9f0}
+#dataPortabilityPanel #dpApplyImportBtn:disabled{background:#e3ebf4;color:#526b83}
+#dataPortabilityPanel .dp-export-more summary:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-4px 0 0 9px}
+#dataPortabilityPanel .dp-export-more[open] summary:after{transform:rotate(225deg);margin-top:3px}
+#dataPortabilityPanel .dp-export-more-menu{padding:0;background:none;border:0}
+#dataPortabilityPanel #dpExportText{margin-top:10px}
+#dataPortabilityPanel .dp-preview{padding:12px;border:1px solid #dce6f0;border-radius:12px;background:#f4f8fc;color:#405d78;font-size:13px;line-height:1.6;margin-top:12px;overflow-wrap:anywhere}
+#dataPortabilityPanel input:is([type=checkbox],[type=radio]){width:17px;height:17px;margin:0;flex:none;accent-color:#2c5989}
+#dataPortabilityPanel :is(.dp-import-mode label,.dp-module-item,.dp-price-library-option,.dp-import-price-option){display:flex;align-items:center;gap:7px;min-height:44px;cursor:pointer;padding:8px;border:1px solid #d5e1ed;border-radius:10px;font-size:13px;color:#284763;line-height:1.45}
+#dataPortabilityPanel .dp-import-mode label{justify-content:center;padding:8px 3px;font-size:14px}
+#dataPortabilityPanel .dp-import-mode small{margin-left:4px;color:#0e6a5f;font-size:12px}
+#dataPortabilityPanel label:has(input:checked:not(:disabled)){border-color:#aac5e3;background:#f1f7fe}
+#dataPortabilityPanel label:has(#dpImportOverwrite:checked){background:#fff5ed;border-color:#e6b09b;color:#963c24}
+#dataPortabilityPanel input#dpImportOverwrite{accent-color:#ac4629}
+#dataPortabilityPanel .app-list-note{font-size:13px;line-height:1.6;color:#48617b;margin:12px 0}
+#dataPortabilityPanel .data-portability-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#dataPortabilityPanel .dp-module-block:has(input[value=recentBosses]){grid-column:1/-1}
+#dataPortabilityPanel .dp-module-item{height:100%;min-height:64px}
+#dataPortabilityPanel .dp-module-block--price .dp-module-item{height:auto}
+#dataPortabilityPanel .dp-module-title{font-size:14px;line-height:1.4}
+#dataPortabilityPanel .dp-module-note{font-size:12px;line-height:1.4;color:#536d85;margin-top:3px}
+#dataPortabilityPanel :is(.dp-module-note,.dp-price-library-option span,.dp-import-price-option span){overflow-wrap:anywhere;white-space:normal;overflow:visible}
+#dataPortabilityPanel .dp-price-library-options{grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr));background:none;border:0;margin:6px 0 2px 14px;padding:0 0 0 10px;border-left:2px solid #dce6f0;border-radius:0}
+@container(max-width:302px){
+ #dataPortabilityPanel .data-portability-grid,#dataPortabilityPanel .dp-import-price-options{grid-template-columns:1fr}
+ #dataPortabilityPanel .dp-import-mode label{font-size:13px;gap:4px}
+ #dataPortabilityPanel .dp-import-mode small{font-size:11px}
+ #dataPortabilityPanel .app-btn{font-size:13px}
+}
+#bossMemPanel .boss-mem-search-row:has(#bossNew[hidden]){grid-template-columns:minmax(0,1fr)}
+:is(#bossMemPanel,#pmLibraryBox,#customRatioModal) .app-list-actions>button:not(:disabled){opacity:1}
+/* 比例编辑器：标题保持可见，输入与已存方案共用一个滚动区。 */
+#customRatioModal{padding:12px;background:rgba(19,39,61,.4)}
+#customRatioModal .custom-ratio-content{--gutter:clamp(14px,4.3vw,24px);width:100%;max-width:508px;max-height:100%;margin:0;border-radius:20px;box-shadow:0 16px 55px #132a4730;color:#203c56}
+#customRatioModal .ratio-heading{display:flex;justify-content:space-between;align-items:center;flex:none;padding:12px calc(var(--gutter) - 5px) 10px var(--gutter);gap:6px}
+#customRatioModal h4{font-weight:700;font-size:19px;line-height:1.4;color:#193955;text-align:left;margin:0}
+#customRatioModal .modal-exit-btn{position:static;flex:none;width:42px;height:42px;border-radius:12px;background:none;box-shadow:none;color:#48617b;transform:none;font:400 26px/1 sans-serif}
+#customRatioModal .modal-exit-btn:active{background:#eef3f8}
+#customRatioBody{display:block;overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:0 var(--gutter) calc(var(--gutter) + env(safe-area-inset-bottom));scroll-padding:10px}
+#customRatioBody .ratio-mode-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:#edf2f7;border-radius:12px;padding:3px;gap:3px}
+#customRatioBody .ratio-mode-options label{position:relative;cursor:pointer}
+#customRatioBody .ratio-mode-options input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+#customRatioBody .ratio-mode-options span{display:grid;place-items:center;min-height:42px;font-size:15px;font-weight:600;color:#49637e;border-radius:10px}
+#customRatioBody .ratio-mode-options input:checked+span{color:#244f82;background:white;box-shadow:0 1px 5px #244f8221}
+#customRatioBody .ratio-mode-options input:disabled:not(:checked)+span{color:#7c8b99}
+#customRatioBody .ratio-mode-options input:disabled{cursor:default}
+#customRatioBody .ratio-mode-options input:focus-visible+span,#customRatioModal button:focus-visible{outline:2px solid #477cb7;outline-offset:-2px}
+#customRatioBody .ratio-caption{display:flex;align-items:center;justify-content:space-between;gap:3px;margin:10px 0 5px;font-size:14px;font-weight:600}
+#customRatioBody #resetRatioBtn{padding:3px;min-height:40px;white-space:nowrap;transform:none;background:none;box-shadow:none;border:0;color:#365e8a;font-size:13px;letter-spacing:normal}
+#customRatioBody .ratio-inputs,#customRatioBody .ratio-card-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0}
+#customRatioBody .ratio-input-group{min-width:0}
+#customRatioBody .ratio-input-group label{display:block;font-size:14px;line-height:1.5;font-weight:500;margin:0 0 6px;color:#49647f}
+#customRatioBody .ratio-field{display:flex;align-items:center;gap:2px;border:1px solid #c7d5e3;border-radius:11px;padding:0 9px;min-height:47px;font-size:14px;color:#627991}
+#customRatioBody .ratio-field:focus-within{outline:2px solid #477cb7;outline-offset:-1px}
+#customRatioBody .ratio-input{min-width:0;width:100%;height:45px;line-height:1.4;font-size:17px;font-weight:600;box-shadow:none;border:0;outline:none;background:none;color:#173c5f;border-radius:0;padding:0;appearance:textfield;font-variant-numeric:tabular-nums}
+#customRatioBody .ratio-input::placeholder{font-weight:400;font-size:14px;color:#76889a}
+#customRatioBody .ratio-input::-webkit-inner-spin-button,#customRatioBody .ratio-input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+#customRatioBody .ratio-sum{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:13px 0 16px;padding:10px 11px;color:#465e78;background:#f3f7fb;font-size:13px;border-radius:10px;font-variant-numeric:tabular-nums;line-height:1.5}
+#customRatioBody .ratio-sum.success{background:#e5f6f0;color:#0e6a5f}
+#customRatioBody .ratio-sum.error{background:#fff2e9;color:#a14126}
+#customRatioBody #ratioSumValue{color:inherit;font-size:16px;font-weight:700}
+#ratioHint{margin-left:auto}
+#customRatioBody .ratio-form-actions{display:grid;grid-template-columns:1fr 1.55fr;gap:10px;margin:0}
+#customRatioBody .ratio-form-actions .app-btn{border:1px solid #c7d5e3;background:white;color:#2c527f;box-shadow:none;transform:none;border-radius:11px;min-height:46px;padding:8px 4px;font-weight:600;font-size:15px;line-height:1.4}
+#customRatioBody #saveUseRatioBtn{background:#2c557f;color:white;border-color:transparent}
+#customRatioBody .ratio-form-actions .app-btn:disabled{opacity:1;background:#f7f9fc;color:#687e95;border-color:#e2eaf2}
+#customRatioBody #saveUseRatioBtn:disabled{background:#dfe9f4;color:#496380}
+#customRatioBody .custom-ratio-cards{margin-top:22px;padding-top:18px;border-top:1px solid #e0e8f1}
+#customRatioBody .custom-ratio-cards h4{font-size:16px;margin-bottom:12px}
+#ratioCardsContainer{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#ratioCardsContainer .no-cards-message{background:#f5f8fc;border:0;border-radius:12px;font-style:normal;font-size:14px;color:#526e85;padding:18px 6px}
+#ratioCardsContainer .ratio-card{cursor:pointer;background:white;border:1px solid #d5e1ed;border-radius:14px;padding:9px 12px 12px}
+#ratioCardsContainer .ratio-card.active{background:#f5f9fe;border-color:#acc7e4}
+#ratioCardsContainer .ratio-card-header,#ratioCardsContainer .ratio-card-timestamp{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#ratioCardsContainer .ratio-card-name{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:14px;font-weight:600}
+#ratioCardsContainer .ratio-current{font-size:12px;line-height:22px;padding:0 6px;color:#10685d;background:#ddf3ec;border-radius:6px}
+#ratioCardsContainer .ratio-card .ratio-card-values{margin:10px 0 12px;gap:0}
+#ratioCardsContainer .ratio-card-value{text-align:center;line-height:1.5;overflow-wrap:anywhere}
+#ratioCardsContainer .ratio-card-value+.ratio-card-value{border-left:1px solid #d9e3ee}
+#ratioCardsContainer .ratio-card-label{font-size:13px;color:#536d85}
+#ratioCardsContainer .ratio-card-percent{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+#ratioCardsContainer .ratio-card-timestamp{flex-wrap:wrap;overflow-wrap:anywhere;font-size:12px;color:#63788d}
+@media(max-width:359px){
+ #customRatioModal{padding:8px}
+ #customRatioBody .ratio-inputs{gap:6px}
+ #customRatioBody .ratio-field{padding:0 5px;font-size:13px}
+ #customRatioBody .ratio-sum{padding:8px 6px;font-size:12px}
+ #customRatioBody .ratio-caption{font-size:13px}
+ #ratioCardsContainer .ratio-card{padding:8px}
+ #ratioCardsContainer .ratio-card-name{gap:3px;font-size:13px}
+}
+@media(max-height:500px){
+ #customRatioModal{padding-block:5px}
+ #customRatioModal .ratio-heading{padding-block:3px}
+ #customRatioBody .ratio-caption{margin:3px 0}
+}
+/* 三个面板共用入口。窄栏优先保留完整名称。 */
+.dual-memory-row{container-type:inline-size}
+.dual-memory-row .mem-tab-btn[id]{min-height:44px;padding:7px 9px;gap:3px;min-width:0;font-size:14px;justify-content:center}
+@container(max-width:328px){
+ .dual-memory-row .mem-tab-btn[id]{padding-inline:2px;font-size:13px}
+ .dual-memory-row .mem-tab-btn[id]::after{display:none}
+ .dual-memory-row .mem-tab-btn.open{background:#eaf2fc}
+}
+#customRatioModal .dialog-title{justify-content:flex-start}
+#customRatioBody .ratio-sum span{color:inherit}
+#customRatioBody #ratioHint{font-size:13px;font-weight:500}
+#dataPortabilityPanel .dp-price-library-option:has(input:disabled){background:#f4f6f9;color:#697987;cursor:default}
+#customRatioModal{top:var(--ratio-top,0px);height:var(--ratio-height,100%)}
+#pmLibraryBox #pmUndoBtn{min-height:40px}
+#pmLibraryBox .pm-item-meta{display:inline-block}
+#pmLibraryBox .pm-row-price{display:inline-block}
+#pmLibraryBox .pm-item-info .pm-use{align-self:start}
+#pmLibraryBox .pm-item-info:active,#bossMemPanel .boss-memory-item:active .boss-memory-info{background:#f3f7fb}
+#bossMemPanel #bossNew{min-width:70px}
+#bossMemPanel .boss-memory-info{overflow-wrap:anywhere}
 
 /* 优先展示开单信息。 */
 #primaryFieldsContainer #totalPeople:not([hidden]) {display:inline-block;vertical-align:middle;font-size:13px;font-weight:600;color:#09645e;line-height:20px;padding:0 7px;margin-left:8px;background:#ddf3ef;border-radius:6px}
@@ -4333,15 +4353,18 @@ html body #typeSuggestList[data-suggestion-owner="surcharge"] {display:none!impo
  <button class="pm-tab active" type="button" role="tab" aria-selected="true" data-tab="memory">老板记忆</button>
  <button class="pm-tab" type="button" role="tab" aria-selected="false" data-tab="recent">最近老板</button>
  </div>
- <div class="boss-memory-form app-form-grid app-form-grid--compact" id="bossMemForm">
- <input type="text" id="bossNameInput" class="boss-memory-input" placeholder="老板昵称">
- <input type="text" id="bossPaiDanInput" class="boss-memory-input" placeholder="对应派单">
- <input type="number" id="bossDiscountInput" class="boss-memory-input" placeholder="折数，如8/80/0.8" step="0.01" min="0" max="100">
- <button class="boss-memory-btn app-btn app-btn--primary app-btn--sm" id="addBossBtn">添加</button>
- <button class="app-btn app-btn--sm" id="bossCancelEditBtn" hidden>取消</button>
+ <div class="boss-mem-search-row pm-find">
+ <input type="search" id="bossMemSearchInput" class="boss-memory-input pm-input" placeholder="搜老板或派单，支持拼音" aria-label="搜索老板或派单">
+ <button type="button" id="bossNew" class="pm-create" aria-controls="bossMemForm" aria-expanded="false"><span>＋ 新增</span><span>收起</span></button>
  </div>
- <div class="boss-mem-search-row">
- <input type="text" id="bossMemSearchInput" class="boss-memory-input" placeholder="搜索老板或派单（支持拼音）…">
+ <div class="boss-memory-form pm-form-card" id="bossMemForm" hidden>
+ <label>老板昵称<input type="text" id="bossNameInput" class="boss-memory-input pm-input" placeholder="输入昵称"></label>
+ <label>对应派单<input type="text" id="bossPaiDanInput" class="boss-memory-input pm-input" placeholder="输入派单昵称"></label>
+ <label>折数<input type="number" id="bossDiscountInput" class="boss-memory-input pm-input" placeholder="如 8，不打折填 1" inputmode="decimal" step="0.01" min="0" max="100"></label>
+ <div class="pm-form-footer">
+ <button type="button" class="pm-cancel" id="bossCancelEditBtn">取消</button>
+ <button type="button" class="boss-memory-btn app-btn app-btn--primary app-btn--sm" id="addBossBtn">添加</button>
+ </div>
  </div>
  <div class="boss-memory-list" id="bossMemoryList" data-layout-module="bossMemoryPanel">
  <div class="boss-memory-empty app-empty-state">暂无老板记录</div>
@@ -4538,17 +4561,19 @@ html body #typeSuggestList[data-suggestion-owner="surcharge"] {display:none!impo
  </div>
 
  <div class="pm-tab-panel active" id="dpPanelImport" role="tabpanel">
- <textarea class="dp-textarea" id="dpImportText" placeholder="可粘贴备份 JSON 内容"></textarea>
+ <label class="dp-caption" for="dpImportText">备份内容</label>
+ <textarea class="dp-textarea" id="dpImportText" placeholder="粘贴备份 JSON，或从下方选择来源"></textarea>
  <div class="dp-import-source-actions">
  <input class="dp-file-input" id="dpFileInput" type="file" accept=".json,application/json,text/plain" hidden>
  <button class="app-btn app-btn--secondary app-btn--sm" id="dpSelectFileBtn" type="button">选择备份文件</button>
  <button class="app-btn app-btn--secondary app-btn--sm" id="dpSelectClubBtn" type="button">选择 Club</button>
  </div>
- <div class="dp-import-mode">
- <label><input type="radio" name="dpImportMode" id="dpImportMerge" value="merge" checked> 合并导入（推荐）</label>
- <label><input type="radio" name="dpImportMode" id="dpImportOverwrite" value="overwrite"> 覆盖导入</label>
+ <div class="dp-caption" id="dpModeTitle">导入方式</div>
+ <div class="dp-import-mode" role="group" aria-labelledby="dpModeTitle">
+ <label><input type="radio" name="dpImportMode" id="dpImportMerge" value="merge" checked><span>合并导入<small>推荐</small></span></label>
+ <label><input type="radio" name="dpImportMode" id="dpImportOverwrite" value="overwrite"><span>覆盖导入</span></label>
  </div>
- <div class="dp-preview" id="dpPreview">请选择文件或粘贴备份内容，自动解析预览。</div>
+ <div class="dp-preview" id="dpPreview" aria-live="polite">请选择文件或粘贴备份内容，自动解析预览。</div>
  <div class="app-action-row">
  <button class="app-btn app-btn--success app-btn--sm" id="dpApplyImportBtn" disabled>确认导入</button>
  <button class="app-btn app-btn--secondary app-btn--sm" id="dpUndoImportBtn" disabled>撤销本次导入</button>
@@ -4556,7 +4581,7 @@ html body #typeSuggestList[data-suggestion-owner="surcharge"] {display:none!impo
  </div>
 
  <div class="pm-tab-panel" id="dpPanelExport" role="tabpanel">
- <div class="app-list-note">默认勾选陪玩名单、老板记忆库、价格库；可按需增加其他模块。</div>
+ <div class="app-list-note">选择要备份的内容，可单独勾选价格库。</div>
  <div class="data-portability-grid" id="dpExportModules"></div>
  <div class="dp-export-actions">
  <button class="app-btn app-btn--primary app-btn--sm" id="dpExportBtn">导出备份</button>
@@ -4569,7 +4594,7 @@ html body #typeSuggestList[data-suggestion-owner="surcharge"] {display:none!impo
  </div>
  </details>
  </div>
- <textarea class="dp-textarea" id="dpExportText" readonly hidden placeholder="导出内容会显示在这里，复制失败时可长按手动复制"></textarea>
+ <textarea class="dp-textarea" id="dpExportText" aria-label="导出的备份内容" readonly hidden placeholder="导出内容会显示在这里，复制失败时可长按手动复制"></textarea>
  </div>
  </div>
  </div>
@@ -4616,7 +4641,8 @@ html body #typeSuggestList[data-suggestion-owner="surcharge"] {display:none!impo
 
  <div class="custom-ratio-modal app-modal" id="customRatioModal">
  <div class="custom-ratio-content app-modal__panel">
- <button class="modal-exit-btn" type="button" data-modal-close="customRatioModal" aria-label="退出自定义比例弹窗">×</button>
+ <div class="ratio-heading"><h4 id="customRatioTitle" class="dialog-title">创建自定义比例</h4>
+ <button class="modal-exit-btn" type="button" data-modal-close="customRatioModal" aria-label="退出自定义比例弹窗">×</button></div>
  <div class="custom-ratio-body app-modal__body" id="customRatioBody"></div>
  </div>
  </div>
@@ -4785,7 +4811,7 @@ html body #typeSuggestList[data-suggestion-owner="surcharge"] {display:none!impo
 
 
  <script>
-const APP_VERSION = '8.4.51';
+const APP_VERSION = '8.4.52';
 // Release note: 8.3.52 修复「导入下次见club后，切到默认价格表等其它库时，下次见价格表整体消失」——赛季配对不再因当前库是第三方而整对隐藏，并按折叠态/展开态各自给出展开与收起入口。
 // Release note: 8.3.51 修复「已在查价范围内的项目被重复保存 / 跨库复制」——现在只保存真正的新项目；顺带修掉 6 处元素路径写错导致「单项目 + 手输单价」保存链路失效的问题。
 //   ①【新增·赛季切换】有些团同一个项目有两套价（赛季初 / 常驻）。做法是**两个各自独立的价格库**，
@@ -11566,7 +11592,7 @@ class UiRenderHelper {
  learningMappingsSearch: { className: 'saved-names-empty app-empty-state--panel', text: '没有找到匹配的学习映射', note: '换个关键词试试，或清空搜索查看全部' },
  ignoredNames: { className: 'saved-names-empty app-empty-state--panel', text: '暂无忽略的名字', note: '在修正弹窗中删除名字后会记录在这里' },
  ignoredNamesSearch: { className: 'saved-names-empty app-empty-state--panel', text: '没有找到匹配的忽略名字', note: '换个关键词试试，或清空搜索查看全部' },
-  ratioCards: { className: 'no-cards-message app-empty-state--panel', iconHtml: '📋', iconClass: 'no-cards-icon', text: '该模式下暂无自定义比例' },
+  ratioCards: { className: 'no-cards-message app-empty-state--panel', text: '此模式还没有保存的比例' },
  ratioCreate: { className: 'no-cards-message app-empty-state--panel', iconHtml: '📋', text: '暂无自定义比例，请先创建一个' }
  };
  return this.renderEmptyState({ ...(presets[name] || {}), ...override });
@@ -11646,9 +11672,9 @@ class AppShellRenderer {
 
  getRatioInputConfigs() {
  return [
- { id: 'customGroupRatio', label: '团抽比例 (%)', placeholder: '例如：5' },
- { id: 'customPlatformRatio', label: '派抽比例 (%)', placeholder: '例如：20' },
- { id: 'customEarningRatio', label: '陪陪到手比例 (%)', placeholder: '例如：75' }
+ { id: 'customGroupRatio', label: '团抽', placeholder: '如 5' },
+ { id: 'customPlatformRatio', label: '派抽', placeholder: '如 20' },
+ { id: 'customEarningRatio', label: '陪陪到手', placeholder: '如 75' }
  ];
  }
 
@@ -11663,12 +11689,11 @@ class AppShellRenderer {
  renderRatioModeSelector() {
  return `
  <div class="ratio-mode-selector" id="ratioModeSelector">
- <div class="ratio-mode-title">选择应用模式：</div>
- <div class="ratio-mode-options">
+ <div class="ratio-mode-options" role="radiogroup" aria-label="应用模式">
  ${this.getRatioModeOptions().map(option => `
  <label>
  <input type="radio" name="ratioForMode" value="${option.value}"${option.checked ? ' checked' : ''}>
- ${this.escapeHtml(option.label)}
+ <span>${this.escapeHtml(option.label)}</span>
  </label>
  `).join('')}
  </div>
@@ -11681,26 +11706,24 @@ class AppShellRenderer {
  ${this.getRatioInputConfigs().map(input => `
  <div class="ratio-input-group">
  <label for="${input.id}">${this.escapeHtml(input.label)}</label>
- <input type="number" id="${input.id}" class="ratio-input" placeholder="${this.escapeHtml(input.placeholder)}" min="0" max="100" step="0.01">
+ <div class="ratio-field"><input type="number" id="${input.id}" class="ratio-input" inputmode="decimal" aria-describedby="ratioTarget" placeholder="${this.escapeHtml(input.placeholder)}" min="0" max="100" step="0.01"><span aria-hidden="true">%</span></div>
  </div>
  `).join('')}
  </div>`;
  }
 
  renderCustomRatioPanel() {
+ const [use, save, reset] = this.getRatioActionConfigs();
  this.setRenderedHtml('customRatioBody', `
  <div class="ratio-form">
- <h4 id="customRatioTitle" class="dialog-title">创建自定义比例</h4>
  ${this.renderRatioModeSelector()}
+ <div class="ratio-caption"><span id="ratioTarget">分成比例 · 合计需为 100%</span>${this.renderButtonMarkup(reset)}</div>
  ${this.renderRatioInputs()}
- <div class="ratio-sum" id="ratioSum">比例总和: <span id="ratioSumValue">0%</span></div>
- <div class="ratio-form-actions app-action-row">
- ${this.getRatioActionConfigs().map(button => this.renderButtonMarkup(button)).join('')}
+ <div class="ratio-sum" id="ratioSum" role="status"><span>当前合计</span><span id="ratioSumValue">0%</span><span id="ratioHint">请填写三项比例</span></div>
+ <div class="ratio-form-actions app-action-row">${this.renderButtonMarkup(save)}${this.renderButtonMarkup(use)}</div>
  </div>
- </div>
-
  <div class="custom-ratio-cards">
- <h4 class="dialog-title">已保存的自定义比例</h4>
+ <h4 class="dialog-title">已保存的比例</h4>
  <div class="cards-container" id="ratioCardsContainer">
  ${this.renderNamedEmptyState('ratioCreate')}
  </div>
@@ -12621,6 +12644,12 @@ class EventDelegationFeature extends FeatureBase {
  if (!this._eventScope.begin()) return false;
  try {
  this._eventScope.on(this.el.customRatioBtn, 'click', () => this.openCustomRatioModal());
+ // 部分移动浏览器仅缩小 visualViewport，弹窗仍需完整落在键盘上方。
+ if (window.visualViewport) {
+ const fit = () => this.fitRatioViewport();
+ this._eventScope.on(window.visualViewport, 'resize', fit);
+ this._eventScope.on(window.visualViewport, 'scroll', fit, { passive:true });
+ }
  // 8.3.21：比例切换的触发点从「按钮内小图标」上移到「整个模式按钮框」，
  // 因此图标不再单独绑定事件，统一入口见 handleModeButtonClick（由 ModeFlowFeature 绑定）。
  this._eventScope.on(this.el.saveUseRatioBtn, 'click', () => this.saveCustomRatio(true));
@@ -12888,14 +12917,27 @@ class EventDelegationFeature extends FeatureBase {
  this.el.ratioModeSelector.classList.toggle('disabled', disabled);
  }
 
+ fitRatioViewport() {
+ const modal = this.el.customRatioModal;
+ const viewport = window.visualViewport;
+ if (!modal?.classList.contains('active') || !viewport) return;
+ modal.style.setProperty('--ratio-top', viewport.offsetTop + 'px');
+ modal.style.setProperty('--ratio-height', viewport.height + 'px');
+ const focused = document.activeElement;
+ if (focused?.classList.contains('ratio-input')) focused.scrollIntoView?.({ block:'nearest', behavior:'instant' });
+ }
+
  openCustomRatioModal() {
  this.openModal(this.el.customRatioModal);
+ this.fitRatioViewport();
  this.setRatioModeSelection(this.editingMode ?? this.currentMode, this.editingMode !== null);
 
  this.updateRatioSum();
  this.updateRatioCards();
 
- setTimeout(() => this.el.customGroupRatio.focus(), 300);
+ // 打开时保留模式和已存比例的可见空间，触摸输入后再唤起键盘。
+ this.el.customRatioModal.querySelector('#customRatioBody').scrollTop = 0;
+ if (!window.matchMedia?.('(pointer: coarse)')?.matches) this.el.customGroupRatio.focus();
  }
 
  closeCustomRatioModal() {
@@ -12916,15 +12958,14 @@ class EventDelegationFeature extends FeatureBase {
  this.el.ratioSumValue.textContent = `${sum.toFixed(2)}%`;
 
  const diff = Math.abs(sum - 100);
- if (diff < 0.01) {
- this.el.ratioSum.classList.remove('error');
- this.el.ratioSum.classList.add('success');
- this.setRatioSaveButtonsDisabled(false);
- } else {
- this.el.ratioSum.classList.remove('success');
- this.el.ratioSum.classList.add('error');
- this.setRatioSaveButtonsDisabled(true);
- }
+ const complete = [this.el.customGroupRatio, this.el.customPlatformRatio, this.el.customEarningRatio]
+   .every(el => Number.isFinite(el.valueAsNumber));
+ const ready = complete && diff < 0.01;
+ this.el.ratioSum.classList.toggle('success', ready);
+ this.el.ratioSum.classList.toggle('error', complete && !ready);
+ this.el.ratioHint.textContent = !complete ? '请填写三项比例' : ready ? '比例已配平'
+   : (sum > 100 ? '超出 ' : '还差 ') + Number(diff.toFixed(2)) + '%';
+ this.setRatioSaveButtonsDisabled(!ready);
  } catch (error) {
  appLogSilent(error);
  }
@@ -12938,11 +12979,8 @@ class EventDelegationFeature extends FeatureBase {
  this.el.customGroupRatio.value = '';
  this.el.customPlatformRatio.value = '';
  this.el.customEarningRatio.value = '';
- this.el.ratioSumValue.textContent = '0%';
- this.el.ratioSum.classList.remove('error', 'success');
- this.setRatioSaveButtonsDisabled(true);
-
- this.setRatioModeSelection(this.currentMode, false);
+ // 清空输入不切换模式，编辑时保持目标模式锁定。
+ this.updateRatioSum();
  }
 
  saveCustomRatio(useNow = false) {
@@ -13547,7 +13585,7 @@ class LayoutFeature extends FeatureBase {
  const timeText = this.formatRecentBossTime(info.timestamp);
  if (timeText) metaParts.push(timeText);
  const actions = `<div class="app-list-actions">
- <button type="button" class="recent-boss-save danger-icon-btn danger-icon-btn--sm${saved ? ' is-saved' : ''}" data-recent-action="save" title="${saved ? '已存记忆库，点击同步最新折数' : '存入老板记忆库'}">⭐</button>
+ <button type="button" class="recent-boss-save danger-icon-btn danger-icon-btn--sm${saved ? ' is-saved' : ''}" data-recent-action="save" title="${saved ? '已存记忆库，点击同步最新折数' : '存入老板记忆库'}">${saved ? '同步' : '存入'}</button>
  <button type="button" class="boss-memory-edit danger-icon-btn danger-icon-btn--sm" data-recent-action="edit" title="编辑">✏️</button>
  <button type="button" class="boss-memory-delete danger-icon-btn danger-icon-btn--sm" data-recent-action="delete" title="删除">×</button>
  </div>`;
@@ -13567,14 +13605,13 @@ class LayoutFeature extends FeatureBase {
  const unit = item.settleType === 'gift' ? '礼物' : item.settleType === 'hour' ? '小时' : '局 / 个';
  const lastUsed = this.priceMemoryStore.formatLastUsed(item.lastUsed);
  const recordKey = encodeURIComponent(this.priceMemoryStore.buildKey(item));
- const names = item.aliases?.length ? '<span class="pm-alias-line">' + this.escapeHtml(item.aliases.join('、')) + '</span>' : '';
+ const names = item.aliases?.length ? '<span class="pm-range-item-alias pm-alias-line">' + this.escapeHtml(item.aliases.join('、')) + '</span>' : '';
  return `<div class="pm-item" data-key="${this.escapeHtml(recordKey)}">
  <button class="pm-item-info" type="button" title="填入本单">
- <span class="pm-row-name">${this.escapeHtml(item.serviceType)}</span>${names}
- <span class="pm-row-price">¥${this.escapeHtml(String(item.unitPrice))} <small>/ ${unit}</small></span>
- <span class="pm-item-meta">${this.escapeHtml(lastUsed)} · ${item.usageCount}次</span>
- <span class="pm-use">填入本单</span></button>
- <div class="app-list-actions"><button type="button" class="pm-edit">编辑</button><button type="button" class="pm-delete" aria-label="删除单价">删除</button></div>
+ <span class="pm-extra-item-main"><span class="pm-row-name">${this.escapeHtml(item.serviceType)}</span>${names}</span>
+ <span class="pm-extra-item-meta"><span class="pm-row-price">¥${this.escapeHtml(String(item.unitPrice))} / ${unit}</span> · <span class="pm-item-meta">${this.escapeHtml(lastUsed)} · ${item.usageCount}次</span></span>
+ <span class="pm-use">填入</span></button>
+ ${this.renderEditDeleteActions('pm')}
  </div>`;
  }
 
@@ -13698,6 +13735,7 @@ class LayoutFeature extends FeatureBase {
    this.el.priceMemTabBtn.closest('.dual-memory-row')?.scrollIntoView?.({ block:'start', behavior:'instant' });
  }
  if (dataOpen) this.app.dataPortabilityFeature?.open();
+ if (bossOpen || dataOpen) (bossOpen ? this.el.bossMemTabBtn : this.el.dataPortabilityBtn).closest('.dual-memory-row')?.scrollIntoView?.({ block:'start', behavior:'instant' });
  }
  }
 
@@ -21963,6 +22001,10 @@ class BossMemoryFeature extends FeatureBase {
  this.switchBossMemTab(btn.dataset.tab);
  });
  this._eventScope.on(this.el.bossMemSearchInput, 'input', () => this.handleBossMemSearchInput());
+ this._eventScope.on(this.el.bossNew, 'click', () => {
+ this._applyRecentFormVisibility(this.el.bossMemForm.hidden);
+ if (!this.el.bossMemForm.hidden) this.el.bossNameInput.focus();
+ });
  this._eventScope.on(this.el.bossCancelEditBtn, 'click', () => this.resetEditor({ clear: true }));
  this._eventScope.on(this.el.bossDiscountInput, 'blur', event => this.normalizeDiscountInputField(event.target));
  this._eventScope.on(bossInput, 'input', event => this.syncBossSuggestions(event.target.value));
@@ -22086,7 +22128,7 @@ class BossMemoryFeature extends FeatureBase {
  this.editingContext = 'memory';
  this.editingRecentKey = null;
  if (this.el.addBossBtn) this.el.addBossBtn.textContent = '添加';
- if (this.el.bossCancelEditBtn) this.el.bossCancelEditBtn.hidden = true;
+
  this.el.bossMemForm?.classList.remove('editing');
  this._applyRecentFormVisibility();
  if (clear) {
@@ -22142,15 +22184,16 @@ class BossMemoryFeature extends FeatureBase {
  // 每次打开面板时回到「老板记忆」tab
  resetBossMemTab() { this.switchBossMemTab('memory'); }
 
- // recent tab 下表单仅在编辑时显示；memory tab 下常显
- _applyRecentFormVisibility() {
- if (!this.el.bossMemForm) return;
- if (this._bossMemTab === 'recent') {
- const editing = Boolean(this.editingRecentKey) || (this.editingContext === 'recent' && this.editingIndex >= 0);
- this.el.bossMemForm.hidden = !editing;
- } else {
- this.el.bossMemForm.hidden = false;
- }
+ // 新增面板收起时保留草稿。编辑只能通过保存、取消或切换分类结束。
+ _applyRecentFormVisibility(creating = false) {
+ const { bossMemForm, bossNew } = this.el;
+ if (!bossMemForm || !bossNew) return;
+ const editing = this.editingIndex >= 0 || Boolean(this.editingRecentKey);
+ const recent = this._bossMemTab === 'recent';
+ bossMemForm.hidden = !editing && (recent || !creating);
+ bossNew.hidden = recent || editing;
+ bossNew.setAttribute('aria-expanded', String(!bossMemForm.hidden));
+ if (editing) bossMemForm.scrollIntoView?.({ block:'nearest', behavior:'instant' });
  }
 
  upsertRecord(record, { save = true, refresh = true } = {}) {
@@ -22208,8 +22251,8 @@ class BossMemoryFeature extends FeatureBase {
  this.el.bossPaiDanInput.value = boss.paiDan;
  this.el.bossDiscountInput.value = boss.discount;
  if (this.el.addBossBtn) this.el.addBossBtn.textContent = '保存';
- if (this.el.bossCancelEditBtn) this.el.bossCancelEditBtn.hidden = false;
  this.el.bossMemForm?.classList.add('editing');
+ this._applyRecentFormVisibility();
  this.hideBossSuggestions();
  this.showSuccess('已加载老板信息进行编辑');
  return true;
@@ -22231,7 +22274,6 @@ class BossMemoryFeature extends FeatureBase {
  this.el.bossPaiDanInput.value = item.paiDan;
  this.el.bossDiscountInput.value = item.discount ?? '';
  if (this.el.addBossBtn) this.el.addBossBtn.textContent = '保存';
- if (this.el.bossCancelEditBtn) this.el.bossCancelEditBtn.hidden = false;
  this.el.bossMemForm?.classList.add('editing');
  this._applyRecentFormVisibility();
  this.hideBossSuggestions();
@@ -22810,7 +22852,7 @@ this.lazyFeatures = {
  empty: () => this.renderNamedEmptyState('ratioCards'),
  renderItem: ratio => {
  const mode = this.escapeHtml(ratio.mode);
- return `<div class="ratio-card ${ratio.active ? 'active' : ''}" data-mode="${mode}" data-ratio-id="${this.escapeHtml(ratio.id)}"><div class="ratio-card-header"><div class="ratio-card-name"><span class="ratio-card-mode mode${mode}">${this.escapeHtml(ratio.modeName)}</span>${this.escapeHtml(ratio.name)}</div>${this.renderEditDeleteActions('ratio-card', { mode: ratio.mode, ratioId: ratio.id }, { sizeClass: 'danger-icon-btn--md', textSizeClass: 'danger-icon-btn--md-text', containerClass: 'ratio-card-actions app-list-actions' })}</div><div class="ratio-card-values">${['group:团抽', 'platform:派抽', 'earning:到手'].map(pair => { const [key, label] = pair.split(':'); return `<div class="ratio-card-value"><div class="ratio-card-label">${label}</div><div class="ratio-card-percent">${this.escapeHtml(ratio[key])}%</div></div>`; }).join('')}</div><div class="ratio-card-timestamp">${this.escapeHtml(ratio.timestamp)}</div></div>`;
+ return `<div class="ratio-card ${ratio.active ? 'active' : ''}" data-mode="${mode}" data-ratio-id="${this.escapeHtml(ratio.id)}"><div class="ratio-card-header"><div class="ratio-card-name"><span class="ratio-card-mode mode${mode}">${this.escapeHtml(ratio.modeName)}</span>${ratio.active ? '<span class="ratio-current">当前使用</span>' : ''}</div>${this.renderEditDeleteActions('ratio-card', { mode: ratio.mode, ratioId: ratio.id }, { sizeClass: 'danger-icon-btn--md', textSizeClass: 'danger-icon-btn--md-text', containerClass: 'ratio-card-actions app-list-actions' })}</div><div class="ratio-card-values">${['group:团抽', 'platform:派抽', 'earning:到手'].map(pair => { const [key, label] = pair.split(':'); return `<div class="ratio-card-value"><div class="ratio-card-label">${label}</div><div class="ratio-card-percent">${this.escapeHtml(ratio[key])}%</div></div>`; }).join('')}</div><div class="ratio-card-timestamp"><span>${this.escapeHtml(ratio.name)}</span><time>${this.escapeHtml(ratio.timestamp)}</time></div></div>`;
  }
  },
  bossMemory: this.memoryPanelFeature.getMemoryCollectionConfig('bossMemory'),
@@ -22871,12 +22913,12 @@ this.scheduleLazyFeatureLoad();
  'lockPeiPeiBtn', 'unlockPeiPeiBtn', 'peiPeiLockInfo', 'lockedPeiPeiName',
  'lockPaiDanBtn', 'unlockPaiDanBtn', 'paiDanLockInfo', 'lockedPaiDanName', 'peiPeiCount',
  'peiPeiCountValue', 'addBossBtn', 'bossMemoryList', 'bossNameInput', 'bossPaiDanInput',
- 'bossDiscountInput', 'bossMemTabs', 'bossMemForm', 'bossMemSearchInput', 'recentBossList', 'bossCancelEditBtn', 'calculateBtn', 'clearAllBtn', 'discountedPrice',
+ 'bossDiscountInput', 'bossMemTabs', 'bossMemForm', 'bossNew', 'bossMemSearchInput', 'recentBossList', 'bossCancelEditBtn', 'calculateBtn', 'clearAllBtn', 'discountedPrice',
  'groupCommission', 'platformCommission', 'earnings', 'orderOutput', 'groupPercent',
  'platformPercent', 'earningPercent', 'modeIndicator', 'historyList', 'clearHistoryBtn', 'customRatioModal',
  'customRatioTitle', 'customGroupRatio', 'customPlatformRatio', 'customEarningRatio',
  'saveUseRatioBtn', 'saveRatioBtn', 'resetRatioBtn', 'ratioSum', 'ratioSumValue', 'ratioCardsContainer',
- 'ratioModeSelector', 'extractTriggerBtn', 'extractModal', 'extractInput', 'extractOutput',
+ 'ratioModeSelector', 'ratioHint', 'extractTriggerBtn', 'extractModal', 'extractInput', 'extractOutput',
  'applyToPeipeiBtn', 'extractCount', 'extractCountValue',
  'patModeBtn', 'atModeBtn', 'chainModeBtn', 'extractModeInfo', 'pasteBtn', 'openSavedNamesBtn', 
  'bossSuggestList',
