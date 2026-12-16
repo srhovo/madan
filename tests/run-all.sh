@@ -10,7 +10,7 @@
 #   bash tests/run-all.sh --require-package # 当前版本没有对应 zip 即判失败（CI/发版用）
 #   bash tests/run-all.sh --release-flow   # 发版流程中调用：允许「zip 刚生成尚未 git add」
 #
-# 可用 --only 值: engine | chunk | inline | rootsync | settlement | preview | arch | chain | dom | combo | fullchain | nameindex | namereview | priceindex | mutate | giftcombo | package | otaguard | version | alias | aliasui | historyrefill | hints | giftqty | hintlayout | giftfill | giftfillui | multilibrary | metalayout | ruleid | seasonpair | reg854 | amountprop | xss | uiadapt | dashboard | anchors
+# 可用 --only 值: engine | chunk | inline | rootsync | settlement | preview | arch | chain | dom | combo | fullchain | nameindex | namereview | types | workload | workloadimport | duration | nickname | namepure | priceindex | mutate | giftcombo | package | otaguard | version | alias | aliasui | historyrefill | hints | giftqty | hintlayout | giftfill | giftfillui | multilibrary | metalayout | ruleid | seasonpair | reg854 | amountprop | xss | uiadapt | dashboard | anchors
 #
 # 退出码: 0 全通过 / 1 有套件失败
 set -u
@@ -188,6 +188,50 @@ if ! should_skip fullchain; then
 fi
 
 # 仅跑确定性的结果与工作量检查。真实浏览器耗时另由 name-benchmark.cjs 按需测量。
+if ! should_skip types; then
+  echo "── 结算引擎静态类型检查 ──"
+  out=$(node node_modules/typescript/bin/tsc -p tests/tsconfig.json --pretty false 2>&1)
+  rc=$?
+  echo "$out" | tail -12
+  run_suite types "结算引擎静态类型" "$rc" "严格模式及反例"
+fi
+
+if ! should_skip workload; then
+  echo "── 高频操作工作量、状态与失效边界 ──"
+  out=$(node tests/workload-check.cjs "$HTML" 2>&1)
+  rc=$?
+  echo "$out" | tail -15
+  run_suite workload "高频操作" "$rc" "$(echo "$out" | tail -1)"
+fi
+
+if ! should_skip workloadimport; then
+  out=$(node tests/workload-import.cjs "$HTML" 2>&1)
+  rc=$?
+  echo "$out" | tail -15
+  run_suite workloadimport "备份导入恢复" "$rc" "$(echo "$out" | tail -1)"
+fi
+
+if ! should_skip duration; then
+  out=$(node tests/duration.cjs "$HTML" 2>&1)
+  rc=$?
+  echo "$out" | tail -15
+  run_suite duration "时长计算与回填" "$rc" "$(echo "$out" | tail -1)"
+fi
+
+if ! should_skip nickname; then
+  out=$(node tests/nickname-storage.cjs "$HTML" 2>&1)
+  rc=$?
+  echo "$out" | tail -15
+  run_suite nickname "昵称锁定与存储" "$rc" "$(echo "$out" | tail -1)"
+fi
+
+if ! should_skip namepure; then
+  out=$(node tests/name-pure-regression.cjs "$HTML" 2>&1)
+  rc=$?
+  echo "$out" | tail -15
+  run_suite namepure "姓名纯逻辑" "$rc" "$(echo "$out" | tail -1)"
+fi
+
 if ! should_skip nameindex; then
   echo
   echo "── 名字索引等价检查 name-index.cjs ─────────────────────────────"
@@ -222,7 +266,7 @@ if ! should_skip mutate; then
     echo "── [8/30] 变异测试 mutate-chain.py  （--fast 已跳过）────────────"
   else
     echo
-    echo "── [9/30] 变异测试 mutate-chain.py  （约 4 分钟）──────────────"
+    echo "── [9/30] 变异测试 mutate-chain.py  （独立目录并发执行）──────────────"
     out=$(python3 tests/mutate-chain.py 2>&1)
     rc=$?
     echo "$out" | tail -25

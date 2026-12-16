@@ -1,0 +1,8 @@
+{
+ "compilerOptions": {
+  "target": "ES2022", "module": "none", "lib": ["ES2022"],
+  "allowJs": true, "checkJs": true, "noEmit": true,
+  "strict": true, "types": []
+ },
+ "files": ["settlement-types.d.ts", "../src/engines/ProjectSettlementEngine.js", "settlement-contract.ts"]
+}

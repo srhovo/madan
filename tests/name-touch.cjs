@@ -36,7 +36,8 @@ async function test(browser,width,height) {
     await tap('#applyToPeipeiBtn');
     await tap('#reviewBack');
     assert.equal(await at('article[data-index]').count(),1);
-    await tap('article[data-index="2"] [data-act="edit"]');
+    await tap('article[data-index="2"] .nr-edit');
+    assert.ok(await at('.nr-edit').evaluate(e=>e===document.activeElement&&e.clientHeight>=42));
     await at('.nr-edit').fill('阿南');
     await tap('#confirmCorrectionBtn');
     assert.equal(await at('#extractOutput').inputValue(),'云北 小风 阿南 928H');

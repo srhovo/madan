@@ -1,4 +1,5 @@
 class ProjectSettlementEngine {
+ /** @param {unknown} value @param {number} digits @returns {number} */
  static roundTo(value, digits = 0) {
  const number = Number(value);
  if (!Number.isFinite(number)) return number;
@@ -9,11 +10,15 @@ class ProjectSettlementEngine {
  const sign = number < 0 ? -1 : 1;
  return sign * Math.round(scaled) / factor;
  }
+ /** @param {unknown} value @returns {number} */
  static roundThree(value) { return this.roundTo(value, 3); }
+ /** @param {unknown} value @returns {number} */
  static roundSix(value) { return this.roundTo(value, 6); }
 
+ /** @param {unknown} value @returns {BillingMode} */
  static normalizeMode(value) { return String(value || '').toLowerCase() === 'hour' ? 'hour' : 'round'; }
 
+ /** @param {unknown} value @returns {string} */
  static formatNumber(value) {
  const rounded = this.roundThree(value);
  if (!Number.isFinite(rounded)) return '0';
@@ -21,6 +26,7 @@ class ProjectSettlementEngine {
  return text.includes('.') ? text.replace(/\.?0+$/, '') : text;
  }
 
+ /** @param {unknown} value @returns {string} */
  static normalizeQuantityText(value) {
  let text = String(value ?? '');
  try { if (typeof text.normalize === 'function') text = text.normalize('NFKC'); } catch (error) { appLogSilent(error); }
@@ -32,12 +38,15 @@ class ProjectSettlementEngine {
  .replace(/\s+/g, '');
  }
 
+ /** @param {unknown} value @returns {string} */
  static normalizeServiceDisplay(value) { return PriceRuleEngine.normalizeServiceDisplay(value); }
 
+ /** @param {unknown} raw @param {string} mode @param {string} error @returns {ParsedQuantity} */
  static invalidQuantity(raw, mode, error) {
  return { ok: false, raw: String(raw ?? '').trim(), normalized: this.normalizeQuantityText(raw), mode: this.normalizeMode(mode), billingQuantity: 0, calculationQuantity: 0, durationMinutes: 0, components: { hours: 0, minutes: 0, rounds: 0 }, error };
  }
 
+ /** @param {unknown} raw @param {string} mode @returns {ParsedQuantity} */
  static parseQuantity(raw, mode = 'round') {
  const quantityMode = this.normalizeMode(mode);
  const original = String(raw ?? '').trim();
@@ -97,6 +106,7 @@ class ProjectSettlementEngine {
  };
  }
 
+ /** @param {number} totalMinutes @returns {string} */
  static formatDuration(totalMinutes) {
  const minutes = Math.max(0, Math.round(Number(totalMinutes) || 0));
  const hours = Math.floor(minutes / 60);
@@ -106,11 +116,13 @@ class ProjectSettlementEngine {
  return `${remain}min`;
  }
 
+ /** @param {unknown} raw @returns {boolean} */
  static hasExplicitMinutes(raw) {
  const normalized = this.normalizeQuantityText(raw).replace(/\+/g, '');
  return /(\d+(?:\.\d+)?|\.\d+)(?:min|m)/.test(normalized);
  }
 
+ /** @param {PricedProject} project @returns {DurationProfile} */
  static getDurationProfile(project) {
  const parsed = this.parseQuantity(project?.quantityRaw, project?.quantityMode);
  if (parsed.ok) {
@@ -129,6 +141,7 @@ class ProjectSettlementEngine {
  };
  }
 
+ /** @param {DurationProfile[]} profiles @param {number} totalMinutes @returns {string} */
  static formatAggregateDuration(profiles, totalMinutes) {
  const list = Array.isArray(profiles) ? profiles : [];
  const hours = this.roundThree(list.reduce((sum, item) => sum + (Number(item?.hours) || 0), 0));
@@ -151,6 +164,7 @@ class ProjectSettlementEngine {
  return this.formatDuration(totalMinutes);
  }
 
+ /** @param {ProjectInput} raw @param {number} index @returns {ProjectResult} */
  static createProject(raw = {}, index = 0) {
  const quantityMode = this.normalizeMode(raw.quantityMode);
  const quantity = this.parseQuantity(raw.quantityRaw, quantityMode);
@@ -174,7 +188,7 @@ class ProjectSettlementEngine {
  settleType: quantityMode,
  unitPrice
  };
- }).filter(Boolean);
+ }).filter(item => item !== null);
  const surchargeUnitPrice = this.roundThree(surcharges.reduce((sum, item) => sum + item.unitPrice, 0));
  const effectiveUnitPrice = this.roundThree(baseUnitPrice + surchargeUnitPrice);
  const now = Number(raw.createdAt) || Date.now();
@@ -212,6 +226,7 @@ class ProjectSettlementEngine {
  };
  }
 
+ /** @param {PricedProject[]} projects @returns {Settlement} */
  static aggregateProjects(projects) {
  const list = Array.isArray(projects) ? projects.filter(project => project && typeof project === 'object') : [];
  const totalPrice = this.roundThree(list.reduce((sum, project) => sum + (Number(project.subtotal) || 0), 0));

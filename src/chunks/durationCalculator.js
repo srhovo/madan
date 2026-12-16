@@ -1,167 +1,171 @@
-// ============================================
-// 时长计算 Feature（DurationCalculatorFeature）· 内联 chunk
-// 职责：时长/局数输入表单的渲染与交互，调用 DurationCalculatorEngine 计算档位并回填主表单。
-// 说明：本文件为「内联 chunk」，源码存于 index.html 的 __INLINE_CHUNKS_RAW__ 单行字符串中，
-//       由 InlineChunkLoader 延迟加载。修改后必须同步更新该字符串，否则运行时与源文件不一致。
-// ============================================
+// 时长计算弹窗。规则和格式转换由 DurationCalculatorEngine 统一提供。
+// 修改本文件后运行 node tools/build-inline-chunks.js 同步单文件入口。
 window.DurationCalculatorFeature = class {
  constructor(app) {
  this.app = app;
  this.engine = DurationCalculatorEngine;
+ this.selectedFormat = 'standard';
  this.selectedFill = null;
- this.fillTarget = 'type';
- this.fillButtonIds = ['dcFillTypeBtn'];
  this.boxOrder = ['dcStartH', 'dcStartM', 'dcEndH', 'dcEndM'];
  this.numberInputIds = ['dcTotalGames', 'dcSettleGames'];
  this.boxMax = { dcStartH: 23, dcStartM: 59, dcEndH: 23, dcEndM: 59 };
- this._initialized = false;
- this._ready = false;
  }
 
- // DurationCalculatorFeature 依赖清单：显式声明渲染、输入流、弹窗与主表单协作边界。
  get uiRender() { return this.app.uiRender; }
  get inputFlowFeature() { return this.app.inputFlowFeature; }
  get autoPriceFeature() { return this.app.autoPriceFeature; }
  get dialogManager() { return window.appDialogManager; }
- getElement(...args) { return this.uiRender.getElement(...args); }
- escapeHtml(...args) { return this.uiRender.escapeHtml(...args); }
- setRenderedHtml(...args) { return this.uiRender.setRenderedHtml(...args); }
- renderAttributes(...args) { return this.uiRender.renderAttributes(...args); }
- renderButtonMarkup(...args) { return this.uiRender.renderButtonMarkup(...args); }
- renderDialogHeader(...args) { return this.uiRender.renderDialogHeader(...args); }
+ getElement(id) { return this.uiRender.getElement(id); }
  showSuccess(...args) { return this.app.showSuccess(...args); }
  scrollBossInputIntoView(...args) { return this.app.scrollBossInputIntoView(...args); }
 
- getInputConfigs() {
- return [
- { label: '游戏时间段', type: 'timeBoxes' },
- {
- label: '局数（总局 / 达标）',
- controls: [
- { id: 'dcTotalGames', type: 'number', attrs: { min: '0', placeholder: '0', inputmode: 'numeric', pattern: '[0-9]*' } },
- { tag: 'span', className: 'dc-sep', text: '/' },
- { id: 'dcSettleGames', type: 'number', attrs: { min: '0', placeholder: '0', inputmode: 'numeric', pattern: '[0-9]*' } }
- ],
- quickButtons: [
- { id: 'dcAllWinBtn', className: 'dc-quick-btn', label: '🏆 全达标' },
- { id: 'dcResetBtn', className: 'dc-quick-btn', label: '🔄 重置' }
- ]
- }
- ];
- }
-
- getStatConfigs() {
- return [
- { label: '总时长', valueHtml: '<div class="dc-stat-value" id="dcDuration">--</div>' },
- { label: '达标情况', valueHtml: '<div class="dc-stat-value" id="dcGamesInfo">--</div>' },
- { label: '总分钟 / 溢出', valueHtml: '<div class="dc-stat-value"><span id="dcMinutes">--</span> (<span id="dcOvertime">--</span>)</div>' },
- { label: '时长最大局数上限', valueHtml: '<div class="dc-stat-value" id="dcMaxGames">--</div>' }
- ];
- }
-
- getFillActionConfigs() {
- return [
- { id: 'dcFillTypeBtn', className: 'dc-fill-btn dc-fill-btn-type', labelHtml: '填入<br>服务类型<br><span style="font-weight:normal;opacity:0.9;font-size:11px;">+服务时长</span><br><small style="font-weight:normal;opacity:0.82;font-size:10px;">多项目</small>' }
- ];
- }
-
- renderInputGroup(group) {
- if (group.type === 'timeBoxes') {
- const renderBox = id => `<input type="tel" id="${id}" class="dc-box-input" maxlength="2" inputmode="numeric" pattern="[0-9]*" placeholder="00" autocomplete="off">`;
- const renderPair = ([hourId, minuteId]) => `<div class="dc-time-pair">${renderBox(hourId)}<span class="dc-time-colon">:</span>${renderBox(minuteId)}</div>`;
- const timeBoxes = [['dcStartH', 'dcStartM'], ['dcEndH', 'dcEndM']].map(renderPair).join('<span class="dc-sep">至</span>');
- return `<div class="dc-input-group"><label>${this.escapeHtml(group.label)}</label><div class="dc-time-row">${timeBoxes}</div><div class="dc-next-day-hint hidden" id="dcNextDayHint">🌙 次日</div></div>`;
- }
- const controls = group.controls.map(control => {
- if (control.tag === 'span') return `<span class="${control.className}">${this.escapeHtml(control.text)}</span>`;
- return `<input ${this.renderAttributes({ id: control.id, type: control.type, value: control.value, ...control.attrs })}>`;
- }).join('');
- const quickButtons = group.quickButtons ? `<div class="dc-quick-btns">${group.quickButtons.map(button => this.renderButtonMarkup(button)).join('')}</div>` : '';
- return `<div class="dc-input-group"><label>${this.escapeHtml(group.label)}</label><div class="dc-flex">${controls}</div>${quickButtons}</div>`;
+ renderTime(prefix, label) {
+ const box = (part, unit) => `<input type="tel" id="dc${prefix}${part}" aria-label="${label}（${unit}）" maxlength="2"
+ inputmode="numeric" enterkeyhint="${prefix==='End' && part==='M' ? 'done' : 'next'}" placeholder="00" autocomplete="off">`;
+ return `<div>
+ <div class="dc-label"><label for="dc${prefix}H">${label}</label>${prefix==='End' ? '<span id="dcNextDayHint" hidden>次日</span>' : ''}</div>
+ <div class="dc-field dc-time">${box('H', '时')}<span aria-hidden="true">:</span>${box('M', '分')}</div>
+ </div>`;
  }
 
  renderLayout() {
- return this.setRenderedHtml('durationCalcContent', `
- ${this.renderDialogHeader({ className: 'duration-calc-header dialog-header', title: '⏱️ 时长结算计算器', close: { id: 'durationCalcCloseBtn', className: 'duration-calc-close', modalId: 'durationCalcModal', label: '退出时长结算计算器' } })}
+ return this.uiRender.setRenderedHtml('durationCalcContent', `
+ <header class="dc-head">
+ <h3 class="dc-title" id="dcTitle">时长计算</h3>
+ <button type="button" id="dcResetBtn">重置</button>
+ <button type="button" id="durationCalcCloseBtn" class="modal-exit-btn" data-modal-close="durationCalcModal" aria-label="关闭时长计算">×</button>
+ </header>
  <div class="duration-calc-body app-modal__body">
- <div class="dc-input-grid">${this.getInputConfigs().map(group => this.renderInputGroup(group)).join('')}</div>
- <div class="dc-result-box" id="dcResultBox">
- <div class="dc-highlight"><div class="dc-label">最终结算标准</div><div class="dc-value" id="dcStandard">--</div><div class="dc-sub" id="dcLogic">等待输入数据...</div><div class="dc-hint" id="dcExplain">--</div></div>
- <div class="dc-stats">${this.getStatConfigs().map(stat => `<div class="dc-stat"><div class="dc-stat-label">${this.escapeHtml(stat.label)}</div>${stat.valueHtml}</div>`).join('')}</div>
+ <div class="dc-fields">
+ ${this.renderTime('Start', '开始时间')}${this.renderTime('End', '结束时间')}
+ <div>
+ <label class="dc-label" for="dcTotalGames">总局数</label>
+ <div class="dc-field"><input id="dcTotalGames" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="next" placeholder="留空自动计算"></div>
  </div>
- <details class="dc-rules"><summary>📋 结算规则参考</summary><div class="dc-rules-body"><p>• <strong>全达标/普排：</strong>优先判定特殊时间档位（如1小时、1.5小时等）。</p><p>• <strong>部分达标：</strong>按“达标局数”结算，但受限于“总时长”可承载的最大局数。</p><p>• <strong>时间余量：</strong>超过整小时 10 分钟及以内不计局，超过 10 分钟按加 1 局计算。</p><div class="dc-rules-note">⚠️ 仅供参考，具体结算时长视具体情况而定。</div></div></details>
- <div class="dc-fill-section" id="dcFillSection" style="display:none;"><div class="dc-fill-title">✅ 选择格式后填入多项目服务类型</div><div class="dc-fill-options" id="dcFillOptions"></div><div class="dc-fill-actions">${this.getFillActionConfigs().map(button => this.renderButtonMarkup({ ...button, attrs: { disabled: true } })).join('')}</div><div class="dc-rules-note">默认已选“标准结算形式”；填入后会追加到服务类型，并同步更新服务时长用于多项目汇总。</div></div>
- </div>`);
+ <div>
+ <label class="dc-label" for="dcSettleGames">达标局数</label>
+ <div class="dc-field"><input id="dcSettleGames" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="选填">
+ <button type="button" id="dcAllWinBtn" disabled>全达标</button></div>
+ </div>
+ </div>
+ <div class="dc-output">
+ <details class="dc-rules" id="dcResultBox">
+ <summary>
+ <span class="dc-overview" aria-live="polite" aria-atomic="true">
+ <strong id="dcDuration"></strong>
+ <span id="dcStatus"></span>
+ </span>
+ <span class="dc-more">结算依据</span>
+ </summary>
+ <div class="dc-rules-body">
+ <div class="dc-stats">
+ <span>合计 <b id="dcMinutes"></b> 分钟</span><span>余量 <b id="dcOvertime"></b></span>
+ <span>达标 / 总局 <b id="dcGamesInfo"></b></span><span>最多计 <b id="dcMaxGames"></b></span>
+ </div>
+ <p id="dcLogic"></p>
+ <p>不足 51 分钟，每满 25 分钟计 1 局。此后按时长匹配档位，整点前 9 分钟至整点后 10 分钟算整小时。达标局数不足时，每 3 局折算 1 小时。</p>
+ </div>
+ </details>
+ <div id="dcFillSection">
+ <div class="dc-label" id="dcFormatLabel">填入格式<span>追加到服务类型，同步时长</span></div>
+ <div id="dcFillOptions" role="group" aria-labelledby="dcFormatLabel">
+ <button type="button" data-format="standard" disabled>标准结算<strong id="dcStandard">—</strong></button>
+ <button type="button" data-format="time" disabled>实际时长<strong>—</strong></button>
+ <button type="button" data-format="games" disabled>折算局数<strong>—</strong></button>
+ </div>
+ </div>
+ </div>
+ </div>
+ <footer class="dc-footer"><button type="button" id="dcFillTypeBtn" disabled>填入服务类型和时长</button></footer>`);
  }
 
- setText(id, text) { const element = this.getElement(id); if (element) element.textContent = text; }
- setHidden(element, hidden) { if (!element) return; element.classList.toggle('hidden', hidden); if (hidden) element.textContent = ''; }
+ setText(id, text) {
+ const el = this.getElement(id);
+ if (el.textContent !== text) el.textContent = text;
+ }
+
  getBoxTime(prefix) {
- const hour = Math.min(parseInt(this.getElement(`dc${prefix}H`)?.value, 10) || 0, 23);
- const minute = Math.min(parseInt(this.getElement(`dc${prefix}M`)?.value, 10) || 0, 59);
- return hour * 60 + minute;
+ const h = this.getElement(`dc${prefix}H`).value;
+ const m = this.getElement(`dc${prefix}M`).value;
+ // 保留只输入小时或分钟的快捷用法；整组空白不等于零点。
+ if (!h && !m) return null;
+ return Number(h) * 60 + Number(m);
  }
- updateNextDay() {
- const hint = this.getElement('dcNextDayHint');
- const hasEnd = Boolean(this.getElement('dcEndH')?.value) || Boolean(this.getElement('dcEndM')?.value);
- const nextDay = hasEnd && this.getBoxTime('End') < this.getBoxTime('Start');
- if (hint && nextDay) hint.textContent = '🌙 次日';
- this.setHidden(hint, !nextDay);
- return nextDay;
- }
- refresh() { this.updateNextDay(); return this.calculate(); }
+
  calculate() {
- let start = this.getBoxTime('Start');
- let end = this.getBoxTime('End');
- let duration = end - start;
- if (duration < 0) duration += 1440;
- const totalGames = parseInt(this.getElement('dcTotalGames')?.value, 10) || 0;
- const isAllWin = this.getElement('dcTotalGames')?.value === '';
- const settledGames = parseInt(this.getElement('dcSettleGames')?.value, 10) || 0;
+ const start = this.getBoxTime('Start');
+ const end = this.getBoxTime('End');
+ const complete = start !== null && end !== null;
+ const duration = complete ? (end - start + 1440) % 1440 : 0;
+ this.getElement('dcNextDayHint').hidden = !complete || end >= start;
+ this.getElement('dcResetBtn').disabled = ![...this.boxOrder, ...this.numberInputIds].some(id => this.getElement(id).value);
+ const total = this.getElement('dcTotalGames');
+ const settled = this.getElement('dcSettleGames');
+ const totalGames = Number(total.value);
+ const settledGames = Number(settled.value);
+ const isAllWin = total.value === '' && settled.value === '';
+ const validCount = el => /^\d*$/.test(el.value) && Number.isSafeInteger(Number(el.value));
+ const validTotal = validCount(total), validSettled = validCount(settled);
+ const invalidTotal = !validTotal || (!total.value && !!settled.value);
+ const invalidSettled = !validSettled || (!invalidTotal && settledGames > totalGames);
+ total.setAttribute('aria-invalid', String(invalidTotal));
+ settled.setAttribute('aria-invalid', String(invalidSettled));
+ this.getElement('dcAllWinBtn').disabled = invalidTotal || totalGames <= 0;
+ settled.placeholder = totalGames > 0 ? '0' : '选填';
+ let error = '';
+ if (!validTotal || !validSettled) error = '局数请填非负整数';
+ else if (invalidTotal) error = '请补充总局数';
+ else if (invalidSettled) error = '达标局数不能超过总局数';
+ else if (complete && !duration) error = '开始和结束时间相同';
  const maxGames = this.engine.getMaxGames(duration);
- const result = this.engine.analyze(duration, isAllWin, settledGames, maxGames);
- [['dcDuration', `${Math.floor(duration / 60)}h ${duration % 60}m`], ['dcGamesInfo', isAllWin ? '自动全胜判定' : `${settledGames} / ${totalGames}`], ['dcMinutes', `${duration}min`], ['dcMaxGames', `${maxGames}局`], ['dcOvertime', duration % 60 > 10 ? `超${duration % 60}m` : `余${duration % 60}m`], ['dcStandard', result.st], ['dcLogic', result.lg], ['dcExplain', result.ex]].forEach(([id, text]) => this.setText(id, text));
- if (result.st && result.st !== '--') this.buildFillOptions(result.st, duration); else this.clearFillOptions();
+ const ready = duration > 0 && !error;
+ const result = ready ? this.engine.analyze(duration, isAllWin, settledGames, maxGames) : null;
+ const hours = Math.floor(duration / 60), minutes = duration % 60;
+ const elapsed = (hours ? hours + ' 小时' : '') + (minutes ? (hours ? ' ' : '') + minutes + ' 分钟' : '');
+ this.setText('dcDuration', elapsed || (complete ? '0 分钟' : '等待输入时间'));
+ let status = isAllWin ? '自动结算' : '达标 ' + settledGames + ' / ' + totalGames + ' 局';
+ if (!complete) status = '填写起止时间后自动计算';
+ else if (ready && !isAllWin && totalGames && !settled.value) status = '请填达标局数或点全达标';
+ else if (ready && !maxGames) status = '不足 1 局，可选实际时长';
+ else if (ready && !isAllWin && !settledGames) status = '未达标，可选实际时长';
+ else if (ready) status += ' · 上限 ' + maxGames + ' 局';
+ this.setText('dcStatus', error || status);
+ this.getElement('dcStatus').classList.toggle('dc-warning', !!error);
+ this.setText('dcMinutes', complete ? String(duration) : '—');
+ this.setText('dcOvertime', complete ? minutes + ' 分' : '—');
+ this.setText('dcMaxGames', complete ? maxGames + ' 局' : '—');
+ this.setText('dcGamesInfo', invalidTotal || invalidSettled ? '—' : isAllWin ? '自动' : settledGames + ' / ' + totalGames);
+ // 档位与上限均来自引擎。只在用户展开依据时生成面向用户的说明。
+ if (this.getElement('dcResultBox').open) {
+ let explanation = '不填局数时自动匹配。填写局数后，按达标局数和时长上限结算。';
+ if (result) {
+ const [tier] = this.engine.getMatchedTiers(duration);
+ if (!tier) explanation = '当前时长最多计 ' + maxGames + ' 局。';
+ else if (isAllWin) explanation = '未指定局数，按时长匹配到 ' + result.st + ' 档。';
+ else if (settledGames < tier.req) explanation = tier.name + ' 档需 ' + tier.req + ' 局，本次达标 ' + settledGames + ' 局，折算为 ' + result.st + '。';
+ else explanation = '已满足 ' + tier.name + ' 档的 ' + tier.req + ' 局要求，按 ' + result.st + ' 结算。';
+ }
+ this.setText('dcLogic', explanation);
+ }
+ this.updateFormats(result && this.engine.formatOptions(result.st, duration));
  return { duration, totalGames, isAllWin, settledGames, maxGames, ...result };
  }
- updateFillTargetButtons() {
- const hasFill = Boolean(this.selectedFill);
- this.fillButtonIds.forEach(id => {
- const button = this.getElement(id);
- if (!button) return;
- button.disabled = !hasFill;
- button.classList.toggle('selected', id === 'dcFillTypeBtn');
- });
+
+ // 按格式身份保留选择。整小时等情形下两项的文本相同，不能拿文本当键。
+ updateFormats(options) {
+ const [games, time, standard] = options || [];
+ const billable = games && games.val !== '0局';
+ const values = { standard: billable && standard.val, time: time?.val, games: billable && games.val };
+ this.selectedFill = values[this.selectedFormat] || null;
+ for (const button of this.getElement('dcFillOptions').children) {
+ const key = button.dataset.format;
+ const display = values[key] || '—';
+ if (button.lastElementChild.textContent !== display) button.lastElementChild.textContent = display;
+ button.disabled = !values[key];
+ button.setAttribute('aria-pressed', String(!button.disabled && key === this.selectedFormat));
  }
- clearFillOptions() {
- this.selectedFill = null;
- const section = this.getElement('dcFillSection');
- if (section) section.style.display = 'none';
- this.updateFillTargetButtons();
- }
- buildFillOptions(standard, duration) {
- const section = this.getElement('dcFillSection');
- const optionsBox = this.getElement('dcFillOptions');
- if (!section || !optionsBox) return false;
- const options = this.engine.formatOptions(standard, duration);
- const defaultOption = options.find(option => option.label === '标准结算形式') || options[0];
- const retainedOption = options.find(option => option.val === this.selectedFill);
- this.selectedFill = (retainedOption || defaultOption)?.val || null;
- this.fillTarget = 'type';
- section.style.display = 'block';
- optionsBox.innerHTML = options.map(option => `
- <button class="dc-fill-option ${option.val === this.selectedFill ? 'selected' : ''}" data-val="${this.escapeHtml(option.val)}">
- <div class="dc-opt-val">${this.escapeHtml(option.val)}</div>
- <div class="dc-opt-label">${this.escapeHtml(option.label)}</div>
- </button>`).join('');
- this.updateFillTargetButtons();
- return true;
- }
- selectFill(button, value) {
- this.getElement('dcFillOptions')?.querySelectorAll('.dc-fill-option').forEach(item => item.classList.remove('selected'));
-  button?.classList.add('selected');
- this.selectedFill = value;
- this.updateFillTargetButtons();
+ this.getElement('dcFillTypeBtn').disabled = !this.selectedFill;
+ this.setText('dcFillTypeBtn', this.selectedFill ? '填入订单 · ' + this.selectedFill : '填入服务类型和时长');
  }
  setFillInput(id, value, append = false, { emitEvents = true, separator = ' ', source = 'durationCalculator' } = {}) {
  const input = this.getElement(id);
@@ -173,10 +177,8 @@ window.DurationCalculatorFeature = class {
  return this.inputFlowFeature.setInputValue(id, nextValue, { sync: true, source });
  }
  applySelectedFill() {
- const section = this.getElement('dcFillSection');
- if (!this.selectedFill || !section || section.style.display === 'none') return false;
- this.fillTarget = 'type';
- this.updateFillTargetButtons();
+ this.calculate();
+ if (!this.selectedFill) return false;
  const autoPrice = this.autoPriceFeature;
  const previousSyncing = Boolean(autoPrice?.syncing);
  autoPrice?.cancelExpressionSync?.();
@@ -203,70 +205,125 @@ window.DurationCalculatorFeature = class {
  return true;
  }
  reset() {
- [...this.boxOrder, ...this.numberInputIds].forEach(id => { const element = this.getElement(id); if (element) element.value = ''; });
- this.fillTarget = 'type';
- this.updateNextDay();
+ for (const id of [...this.boxOrder, ...this.numberInputIds]) this.getElement(id).value = '';
+ this.selectedFormat = 'standard';
+ this.collapseRules();
  return this.calculate();
  }
- settleAllWin() {
- const total = this.getElement('dcTotalGames')?.value;
- if (!total || parseInt(total, 10) === 0) return false;
- this.getElement('dcSettleGames').value = total;
+
+ collapseRules() {
+ this.getElement('dcResultBox').open = false;
+ this.getElement('durationCalcContent').querySelector('.duration-calc-body').scrollTop = 0;
+ }
+
+ openModal() {
+ this.collapseRules();
  this.calculate();
+ this.uiRender.openModal('durationCalcModal');
+ this.watchViewport(true);
  return true;
  }
- openModal() { this.uiRender.openModal('durationCalcModal'); this.calculate(); return true; }
- closeModal() { return this.uiRender.closeModal('durationCalcModal'); }
- bindClick(id, handler) { const element = this.getElement(id); if (!element) return false; element.addEventListener('click', handler); return true; }
+
+ closeModal() {
+ this.watchViewport(false);
+ return this.uiRender.closeModal('durationCalcModal');
+ }
+
+ // 只滚动正文。scrollIntoView 也会移动外层遮罩，矮屏展开依据时可能把标题推到屏幕外。
+ revealInBody(target, alignTop = false) {
+ const body = target.closest('.duration-calc-body');
+ const box = body.getBoundingClientRect();
+ const item = target.getBoundingClientRect();
+ if (alignTop || item.top < box.top) body.scrollTop += item.top - box.top - 8;
+ else if (item.bottom > box.bottom) body.scrollTop += item.bottom - box.bottom + 8;
+ }
+
+ // 部分 WebView 在键盘出现时不改变布局视口。只在弹窗打开时跟随可见区域。
+ watchViewport(active) {
+ const viewport = window.visualViewport;
+ if (!viewport) return;
+ const modal = this.getElement('durationCalcModal');
+ if (!this._fitViewport) this._fitViewport = () => {
+ if (viewport.scale > 1.05) {
+ modal.style.removeProperty('--dc-top');
+ modal.style.removeProperty('--dc-visible');
+ return;
+ }
+ modal.style.setProperty('--dc-top', viewport.offsetTop + 'px');
+ modal.style.setProperty('--dc-visible', viewport.height + 'px');
+ const field = document.activeElement;
+ if (modal.contains(field) && field.tagName === 'INPUT') this.revealInBody(field);
+ };
+ for (const type of ['scroll','resize']) {
+ if (active) viewport.addEventListener(type, this._fitViewport, { passive:true });
+ else viewport.removeEventListener(type, this._fitViewport);
+ }
+ if (active) this._fitViewport();
+ }
+
+ bindTimeBox(id, index) {
+ const el = this.getElement(id);
+ const next = () => {
+ const target = this.boxOrder[index + 1];
+ if (target) this.getElement(target).focus();
+ else el.blur();
+ };
+ el.addEventListener('input', () => {
+ el.value = el.value.replace(/\D/g, '');
+ if (el.value.length >= 2) {
+ el.value = String(Math.min(Number(el.value), this.boxMax[id])).padStart(2, '0');
+ if (document.activeElement === el && index < this.boxOrder.length - 1) next();
+ }
+ this.calculate();
+ });
+ el.addEventListener('keydown', event => {
+ if (event.key === 'Enter') { event.preventDefault(); next(); return; }
+ if (event.key !== 'Backspace' || el.value !== '' || !index) return;
+ event.preventDefault();
+ const previous = this.getElement(this.boxOrder[index - 1]);
+ previous.value = '';
+ previous.focus();
+ this.calculate();
+ });
+ el.addEventListener('blur', () => {
+ if (el.value) el.value = el.value.padStart(2, '0');
+ });
+ el.addEventListener('focus', () => el.select());
+ }
+
  bindEvents() {
  if (this._eventsBound) return false;
  this._eventsBound = true;
  this.dialogManager.register([{ el: this.getElement('durationCalcModal'), close: () => this.closeModal() }]);
- [['durationCalcBtn', () => this.openModal()], ['dcFillTypeBtn', () => this.applyFillAndClose()], ['dcResetBtn', () => this.reset()], ['dcAllWinBtn', () => this.settleAllWin()]].forEach(([id, handler]) => this.bindClick(id, handler));
- const fillOptions = this.getElement('dcFillOptions');
- fillOptions?.addEventListener('pointerdown', event => {
- const button = event.target.closest('.dc-fill-option');
- if (!button) return;
- event.preventDefault();
- this.selectFill(button, button.dataset.val);
+ this.getElement('dcFillTypeBtn').addEventListener('click', () => this.applyFillAndClose());
+ this.getElement('dcResetBtn').addEventListener('click', () => this.reset());
+ this.getElement('dcAllWinBtn').addEventListener('click', () => {
+ this.getElement('dcSettleGames').value = this.getElement('dcTotalGames').value;
+ this.calculate();
  });
- fillOptions?.addEventListener('click', event => { const button = event.target.closest('.dc-fill-option'); if (button) this.selectFill(button, button.dataset.val); });
- this.boxOrder.forEach((id, index) => {
- const element = this.getElement(id);
- if (!element) return;
- element.addEventListener('input', () => {
- element.value = element.value.replace(/\D/g, '');
- if (element.value.length >= 2) {
- element.value = String(Math.min(parseInt(element.value, 10) || 0, this.boxMax[id])).padStart(2, '0');
- const next = this.getElement(this.boxOrder[index + 1]);
- if (next) { next.focus(); next.select(); }
+ this.getElement('dcFillOptions').addEventListener('click', event => {
+ const button = event.target.closest('button[data-format]');
+ if (!button || button.disabled) return;
+ this.selectedFormat = button.dataset.format;
+ this.calculate();
+ });
+ this.getElement('dcResultBox').addEventListener('toggle', event => {
+ if (event.target.open) {
+ this.calculate();
+ this.revealInBody(event.target, true);
  }
- this.refresh();
  });
- element.addEventListener('keydown', event => {
- if (event.key !== 'Backspace' || element.value !== '' || index <= 0) return;
+ this.boxOrder.forEach((id, index) => this.bindTimeBox(id, index));
+ this.numberInputIds.forEach((id, i) => {
+ const el = this.getElement(id);
+ el.addEventListener('input', () => this.calculate());
+ el.addEventListener('keydown', event => {
+ if (event.key !== 'Enter') return;
  event.preventDefault();
- const previous = this.getElement(this.boxOrder[index - 1]);
- if (previous) { previous.focus(); previous.value = ''; }
- this.refresh();
+ if (i === 0) this.getElement('dcSettleGames').focus();
+ else el.blur();
  });
- element.addEventListener('blur', () => {
- if (element.value !== '') element.value = String(Math.min(parseInt(element.value, 10) || 0, this.boxMax[id])).padStart(2, '0');
- this.refresh();
  });
- element.addEventListener('focus', () => element.select());
- });
- this.numberInputIds.forEach(id => ['input', 'change'].forEach(type => this.getElement(id)?.addEventListener(type, () => this.calculate())));
- }
- start() {
- if (this._ready) return false;
- this._ready = true;
- this.bindEvents();
  return true;
- }
- init() {
- if (this._initialized) return;
- this._initialized = true;
- AppLifecycle.onAppReady(() => this.start());
  }
 }

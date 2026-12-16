@@ -643,21 +643,19 @@ window.DataPortabilityFeature = class {
  this.importPriceLibraryIds = new Set(Array.from(inputs).filter(input => input.checked).map(input => input.value));
  }
 
- getSelectedIncomingPriceLibraries(backup) {
- const incoming = this.getIncomingPriceLibraries(backup);
+ getSelectedIncomingPriceLibraries(backup, incoming = this.getIncomingPriceLibraries(backup)) {
  if (!incoming) return [];
  return incoming.libraries.filter(library => this.importPriceLibraryIds.has(library.id));
  }
 
- getImportCapacityStatus(backup, mode = this.getImportMode()) {
- const incoming = this.getIncomingPriceLibraries(backup);
+ getImportCapacityStatus(backup, mode = this.getImportMode(), incoming = this.getIncomingPriceLibraries(backup), currentData = this.getCurrentPriceLibrariesData()) {
  const otherModuleCount = Object.keys(backup?.modules || {}).filter(id => id !== 'priceLibraries').length;
  const store = this.app.priceLibraryStore;
- const currentLibraries = this.getCurrentPriceLibrariesData().libraries;
+ const currentLibraries = currentData.libraries;
  const current = currentLibraries.length;
  const max = store.maxLibraries;
  if (!incoming) return { ok: otherModuleCount > 0, selected: 0, current, max, text: '' };
- const selectedLibraries = this.getSelectedIncomingPriceLibraries(backup);
+ const selectedLibraries = this.getSelectedIncomingPriceLibraries(backup, incoming);
  const selected = selectedLibraries.length;
  if (!selected) return { ok: otherModuleCount > 0, selected, current, max, text: otherModuleCount > 0 ? '未选择价格库，本次将跳过价格库导入。' : '请至少选择一个价格库。' };
  if (selected > max) return { ok: false, selected, current, max, text: `已选择${selected}个价格库，单次最多导入${max}个。` };
@@ -689,37 +687,39 @@ window.DataPortabilityFeature = class {
  if (this._lastRenderedImport === backup) this.syncImportPriceSelectionFromDom();
  else this._lastRenderedImport = backup;
  const modules = backup.modules || {};
+ // 复用本轮校验结果。用户勾选变化与最终执行导入仍重新检查。
+ const incoming = this.getIncomingPriceLibraries(backup);
+ const currentData = this.getCurrentPriceLibrariesData();
  const rows = Object.keys(modules).map(id => {
  if (id === 'priceLibraries') {
- const incoming = this.getIncomingPriceLibraries(backup);
  const options = incoming.libraries.map(library => `
  <label class="dp-import-price-option" title="${this.app.escapeHtml(library.name)}">
  <input type="checkbox" class="dp-import-price-library" value="${this.app.escapeHtml(library.id)}" ${this.importPriceLibraryIds.has(library.id) ? 'checked' : ''}>
  <span>${this.app.escapeHtml(library.name)}（${library.items.length}条）</span>
  </label>`).join('');
- return `<li>价格库：备份 ${incoming.libraries.length} 库 / 当前 ${this.getCurrentModuleCount(id)} 库
+ return `<li>价格库：备份 ${incoming.libraries.length} 库 / 当前 ${this.countModule(id, currentData)} 库
  <div class="dp-import-price-block"><div class="dp-import-price-title">选择要导入的价格库</div><div class="dp-import-price-options">${options}</div></div></li>`;
  }
- const incoming = this.countModule(id, modules[id]);
+ const incomingCount = this.countModule(id, modules[id]);
  const current = this.getCurrentModuleCount(id);
  const action = mode === 'overwrite' ? '覆盖' : '合并';
- return `<li>${this.app.escapeHtml(this.getModuleLabel(id))}：备份 ${incoming} 条 / 当前 ${current} 条 / ${action}</li>`;
+ return `<li>${this.app.escapeHtml(this.getModuleLabel(id))}：备份 ${incomingCount} 条 / 当前 ${current} 条 / ${action}</li>`;
  }).join('');
  const exportedAt = backup.exportedAt ? new Date(backup.exportedAt).toLocaleString() : '未知';
  const warning = mode === 'overwrite' ? '<div class="dp-warning">覆盖导入会替换备份中包含模块的当前数据；价格库只使用上方勾选的库。</div>' : '';
- const capacity = this.getImportCapacityStatus(backup, mode);
+ const capacity = this.getImportCapacityStatus(backup, mode, incoming, currentData);
  const capacityHtml = capacity.text ? `<div class="dp-capacity-note${capacity.ok ? '' : ' error'}">${this.app.escapeHtml(capacity.text)}</div>` : '';
  this.app.setRenderedHtml(this.app.el.dpPreview, `识别到备份：${this.app.escapeHtml(exportedAt)}<ul>${rows}</ul>${capacityHtml}${warning}`);
- this.updateImportApplyState(backup, mode);
+ this.updateImportApplyState(backup, mode, capacity);
  }
 
- updateImportApplyState(backup = this.lastImport, mode = this.getImportMode()) {
+ updateImportApplyState(backup = this.lastImport, mode = this.getImportMode(), checked = null) {
  if (!this.app.el.dpApplyImportBtn) return false;
  if (!backup) {
  this.app.el.dpApplyImportBtn.disabled = true;
  return false;
  }
- const capacity = this.getImportCapacityStatus(backup, mode);
+ const capacity = checked || this.getImportCapacityStatus(backup, mode);
  this.app.el.dpApplyImportBtn.disabled = !capacity.ok;
  const note = this.app.el.dpPreview?.querySelector('.dp-capacity-note');
  if (note && capacity.text) {

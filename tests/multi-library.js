@@ -933,7 +933,7 @@ function useLibraries(app, store, data) {
      它走的是另一条链路（matchActiveLibrary 的并集匹配），退回清单来源也不影响它，
      所以光看「名字在不在列表里」会得到假绿 —— 实测踩过这个坑。
      正确的判据：副库那条的 key 不再以 exact|/range| 开头（即不再是清单条目）。 */
-  const lookupRulesAnchor = ' const suggestRules = this.getLookupServiceRules();';
+  const lookupRulesAnchor = ' const suggestRules = this.getLookupServiceRules(readRules);';
   const activeOnly = html.replace(
     lookupRulesAnchor,
     ' const suggestRules = this.getActiveServiceRules();'
@@ -994,7 +994,7 @@ function useLibraries(app, store, data) {
      跨库同名规则就会被去重吞掉，同名两条断言必须失败。
      这正是用户报的「只有主库能填价」的深层原因：副库的同名规则
      在中途被合并掉，候选里根本没有它。 */
-  const lookupAnchor = ' return merged.flatMap(library => this.priceLibraryStore.getRulesOfLibrary(library));';
+  const lookupAnchor = ' return merged.flatMap(readRules);';
   const crossDedup = html.replace(
     lookupAnchor,
     ' return PriceRuleEngine.normalizeRules(merged.flatMap(library => library.rules || [])).rules;'

@@ -17,7 +17,10 @@ async function main(){
    p.setDefaultTimeout(6500);
    const digests=[];
    const snap=async()=>{await p.waitForTimeout(550);const buf=await p.screenshot({animations:'disabled'});digests.push(crypto.createHash('sha256').update(buf).digest('hex').slice(0,12))};
-   await p.locator('#totalPrice').fill('100');await p.locator('#totalPrice').blur();await p.waitForTimeout(420);await snap();
+   await p.locator('#totalPrice').fill('100');await p.locator('#totalPrice').blur();
+   await p.waitForFunction(()=>document.querySelector('#dockTotal').textContent.trim()==='100');
+   await p.evaluate(()=>document.fonts.ready);
+   await snap();
    await p.locator('#extractTriggerBtn').tap();await p.waitForTimeout(320);await p.locator('#chainModeBtn').tap();
    await p.locator('#extractInput').fill('1. 云北 20:00\n2. 小风 蓝色\n3. 1阿南\n4. 928H');
    await p.locator('#confirmCorrectionBtn').waitFor();
@@ -25,7 +28,7 @@ async function main(){
    await p.locator('#cancelCorrectionBtn').tap();await p.waitForTimeout(350);
    let name=await p.locator('#extractOutput').inputValue();
    await p.locator('#applyToPeipeiBtn').tap();
-   if(f==='index.html')await p.locator('#reviewProceed').tap();
+   if(await p.locator('#reviewProceed').isVisible())await p.locator('#reviewProceed').tap();
    await p.waitForTimeout(3500);
    let out=await p.evaluate(()=>[document.querySelector('#peiPei').value,document.querySelector('#dockTotal').textContent,document.querySelector('#orderOutput').textContent]);
    assert.equal(out[0],name);assert.equal(out[1],'400');assert.deepEqual(errors,[]);await snap();

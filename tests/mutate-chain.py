@@ -8,7 +8,13 @@
 
 注意：index.html 主脚本内部使用 1 空格缩进（非 2/4 空格），锚点必须按实际文本匹配。
 """
-import io, os, re, subprocess, sys, tempfile
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 # 路径相对脚本自身定位，保证仓库克隆到任意目录都能跑。
 # （早先版本写死了一个绝对路径，只在开发机上有效，属可移植性缺陷。）
@@ -45,8 +51,9 @@ MUTATIONS = [
     # ── 单位换算链路 ─────────────────────────────────────────────
     (
         'C4 1h 不再按 3 局换算（局数模式）',
-        "static parseQuantity(raw, mode = 'round') {",
-        "static parseQuantity(raw, mode = 'round') { if (String(raw).trim() === '1h' && mode === 'round') return { ok: true, raw: String(raw).trim(), unit: 'hour', amount: 1, quantityMode: 'round', billingQuantity: 1, calculationQuantity: 1, durationMinutes: 60 };",
+        # 只破坏换算倍率，保留实际返回结构，避免生成与计价无关的异常。
+        ": hours * 3 + minutes / 20 + rounds;",
+        ": hours + minutes / 20 + rounds;",
     ),
     # ── 渲染链路 ────────────────────────────────────────────────
     (
@@ -82,111 +89,73 @@ MUTATIONS = [
 ]
 
 
-def run(html, out):
-    p = subprocess.run(['node', TEST, html, out], cwd=ROOT, capture_output=True, text=True)
-    return p.returncode, p.stdout + p.stderr
-
-
 COMBO = os.path.join(ROOT, 'tests', 'combo.js')
+# C2 曾经仅被项目链路测出。备注参与加价必须同时被组合测试检出。
+CROSSCHECK = {1}
 
 
-def run_combo(html, out):
-    """跑 combo.js，返回 (是否抓住, 失败断言名列表)。"""
-    p = subprocess.run(['node', COMBO, html, out], cwd=ROOT, capture_output=True, text=True)
-    try:
-        d = json.load(io.open(out, encoding='utf-8'))
-        ch = d.get('checks', d)
-        bad = [k for k, v in ch.items() if not (v if isinstance(v, bool) else v.get('ok'))]
-    except Exception:
-        bad = []
-    return (p.returncode != 0 or bool(bad)), bad
+def run_checks(script, html, report):
+    """只接受完整报告与退出码相符的运行。崩溃、缺失断言或旧报告不能计作检出。"""
+    process = subprocess.run(['node', script, str(html), str(report)], cwd=ROOT,
+                             capture_output=True, text=True)
+    if process.returncode not in (0, 2):
+        raise RuntimeError(f'{script} 执行异常，退出码 {process.returncode}\n{(process.stdout + process.stderr)[-600:]}')
+    data = json.loads(report.read_text(encoding='utf-8'))
+    checks = data['checks']
+    if not isinstance(checks, dict) or not checks or data.get('error'):
+        raise ValueError(f'{script} 未返回完整断言')
+    if any(not isinstance(v, dict) or type(v.get('ok')) is not bool for v in checks.values()):
+        raise ValueError(f'{script} 的断言状态不完整')
+    failed = [key for key, value in checks.items() if not value['ok']]
+    if data.get('ok') is not (not failed) or (process.returncode == 2) != bool(failed):
+        raise ValueError(f'{script} 的报告与退出码不一致')
+    return set(checks), failed
 
 
-# 双套件交叉验证。
-#
-# 背景：combo.js 曾在「备注重新参与加价（8.3.19）」上是**真盲区**——
-# 它的 combo2 场景只断言 okCalc === true，注入该变异后仍 exit 0。
-# 该盲区已于 2026-09-14 加固（补齐数值/状态断言），现存 **C2** 为回归看护对象。
-#
-# 其余变异（C1/C7/C9）**故意不纳入**：
-#   它们是「单条加价链路的力学」，而 combo.js 的职责是**跨模块协同**
-#   （见其文件头：价格库→码单→历史→老板记忆 等组合场景）。
-#   把单路径力学塞进组合测试会让两个套件职责重叠、维护成本翻倍。
-#   这几条由 project-chain.js 专属覆盖，无需 combo.js 重复。
-CROSSCHECK = [1]   # 仅 C2（8.3.19 备注不参与加价）—— 曾经的盲区，长期看护
+def check_mutation(index, base, expected):
+    name, old, new = MUTATIONS[index]
+    if base.count(old) != 1 or old == new:
+        raise ValueError(f'锚点未唯一命中或变异无效，{name}')
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder)
+        html = path / 'mutant.html'
+        html.write_text(base.replace(old, new, 1), encoding='utf-8')
+        scripts = [TEST, COMBO] if index in CROSSCHECK else [TEST]
+        results = {}
+        for script in scripts:
+            keys, failed = run_checks(script, html, path / (Path(script).stem + '.json'))
+            if keys != expected[script]:
+                raise ValueError(f'{name} 更改了断言集合，不能计作检出')
+            results[script] = failed
+        return name, results
 
 
 def main():
-    base = io.open(SRC, encoding='utf-8').read()
-    rc0, out0 = run(SRC, '/tmp/_pc_base.json')
-    m = re.search(r'project-chain: (\d+)/(\d+) passed', out0)
-    print(f'基线: {m.group(0) if m else out0.strip()[:200]} (exit {rc0})\n')
-    if rc0 != 0:
-        print('基线不干净，终止'); return 1
-    okc, badc = run_combo(SRC, '/tmp/_combo_base.json')
-    print(f'combo.js 基线: {"干净" if not okc else "不干净 " + str(badc)}\n')
-    if okc:
-        print('combo.js 基线不干净，终止'); return 1
+    base = Path(SRC).read_text(encoding='utf-8')
+    expected = {}
+    with tempfile.TemporaryDirectory() as folder:
+        for script in (TEST, COMBO):
+            keys, failed = run_checks(script, SRC, Path(folder) / (Path(script).stem + '.json'))
+            if failed:
+                print(f'基线断言失败 {Path(script).name} {failed}')
+                return 1
+            expected[script] = keys
+            print(f'基线 {Path(script).name} {len(keys)} 项通过')
 
-    caught, missed, unanchored = [], [], []
-    for name, old, new in MUTATIONS:
-        if old not in base:
-            print(f'[锚点未命中] {name}')
-            unanchored.append(name)
-            continue
-        tmp = tempfile.NamedTemporaryFile('w', suffix='.html', delete=False, encoding='utf-8')
-        tmp.write(base.replace(old, new, 1))
-        tmp.close()
-        rc, out = run(tmp.name, '/tmp/_pc_mut.json')
-        fails = [l.strip()[6:] for l in out.split('\n') if l.startswith('FAIL:')]
-        mm = re.search(r'project-chain: (\d+)/(\d+) passed', out)
-        if rc != 0:
-            print(f'[抓住] {name}')
-            print(f'       {mm.group(0) if mm else ""}  例: {fails[:2]}')
-            caught.append(name)
-        else:
-            print(f'[漏掉] {name}  -> {mm.group(0) if mm else out.strip()[:150]} (exit {rc})')
-            missed.append(name)
-        os.unlink(tmp.name)
-
-    # ── 交叉验证：这些变异 combo.js 是否也能抓住？────────────────
-    # 曾经的事实：注入 C2（备注重新参与加价）后 combo.js **仍 exit 0**，
-    # 因为 combo2 场景只断言 okCalc === true。现已加固，这里做回归看护。
-    print('\n交叉验证（combo.js 是否也会报警 · 仅看护曾经的盲区）:')
-    cross_fail = []
-    for idx in CROSSCHECK:
-        name, old, new = MUTATIONS[idx]
-        if old not in base:
-            print(f'  [跳过] {name}（锚点未命中）')
-            continue
-        tmp = tempfile.NamedTemporaryFile('w', suffix='.html', delete=False, encoding='utf-8')
-        tmp.write(base.replace(old, new, 1))
-        tmp.close()
-        got, bad = run_combo(tmp.name, '/tmp/_combo_mut.json')
-        flag = '也抓住' if got else '★ 未抓住（盲区）'
-        print(f'  [{flag}] {name}')
-        if bad:
-            print(f'           {bad[:3]}')
-        if not got:
-            cross_fail.append(name)
-        os.unlink(tmp.name)
-
-    total = len(MUTATIONS)
-    print(f'\n变异捕捉率: {len(caught)}/{total}（project-chain.js）')
-    print(f'交叉覆盖: {len(CROSSCHECK) - len(cross_fail)}/{len(CROSSCHECK)}（combo.js）')
-    if unanchored:
-        print('锚点未命中（需按实际缩进重写）:')
-        for x in unanchored:
-            print('  -', x)
-    if missed:
-        print('未被捕捉（防线是假的绿）:')
-        for x in missed:
-            print('  -', x)
-    if cross_fail:
-        print('combo.js 未覆盖（仍是盲区）:')
-        for x in cross_fail:
-            print('  -', x)
-    return 0 if not (missed or unanchored) else 2
+    # 每个变异用独立文件和进程。限制并发，保留低内存机器串行运行的选择。
+    workers = max(1, min(5, int(os.getenv('MADAN_MUTATION_WORKERS', '2'))))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        jobs = [pool.submit(check_mutation, i, base, expected) for i in range(len(MUTATIONS))]
+        results = [job.result() for job in jobs]
+    caught = cross = 0
+    for name, found in results:
+        caught += bool(found[TEST])
+        cross += bool(found.get(COMBO))
+        for script, failures in found.items():
+            print(f'[{Path(script).name}] {name} {failures[:3] or "漏检"}')
+    print(f'变异捕捉率: {caught}/{len(MUTATIONS)}（project-chain.js）')
+    print(f'交叉覆盖: {cross}/{len(CROSSCHECK)}（combo.js）')
+    return 0 if caught == len(MUTATIONS) and cross == len(CROSSCHECK) else 2
 
 
 if __name__ == '__main__':

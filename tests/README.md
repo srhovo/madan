@@ -42,7 +42,7 @@
 ## 依赖
 
 ```bash
-npm install jsdom     # 所有 JS 侧测试需要
+npm ci                # 还原锁定的 jsdom 和 TypeScript
 # Python 脚本自身无第三方依赖，但会调用 node 运行内嵌 JS
 ```
 
@@ -51,7 +51,7 @@ npm install jsdom     # 所有 JS 侧测试需要
 ### 推荐：统一入口
 
 ```bash
-bash tests/run-all.sh              # 全量（含约 4 分钟变异测试）
+bash tests/run-all.sh              # 全量（含变异测试）
 bash tests/run-all.sh --fast       # 跳过变异测试（日常提交用）
 bash tests/run-all.sh --only=chain # 只跑某一套
 # --only 可选: engine | chunk | arch | chain | dom | combo | fullchain | mutate | package | version | alias | historyrefill | hints | giftqty | hintlayout
@@ -140,6 +140,8 @@ python3 tests/mutate-chain.py
 
 **变异测试**：向 `index.html` 注入已知缺陷，看 `project-chain.js` 能否抓住。
 每条变异都对应 CHANGELOG 记录过的真实 bug。抓不住 = 该防线是假的绿。
+
+默认并发数为 2，可用环境变量 `MADAN_MUTATION_WORKERS` 设为 1 至 5。每项独立创建临时文件。检查退出码、JSON 报告、断言集合以及 C2 交叉检出。运行崩溃、报告不完整或组合测试漏检都会让整套失败。
 
 ### 这个过程实际抓到的问题（保留记录，勿重蹈）
 
@@ -304,3 +306,43 @@ run-all.sh。放到子目录里是为了让"已退役"这件事从路径上一�
 - `CHROME_PATH=/path/to/chromium node tests/name-touch.cjs` 使用另备的 Playwright 运行四档触控模拟，检查面板可见性、长名单末项和应用后金额。脚本只载入本地候选 HTML，其余联网请求全部拦截。
 - 自动弹窗以当前提取结果的复核理由为准。新名字不会单独触发弹窗。只在确认时写入明确选择的行。测试中的旧接口对照不代替实际交互测试。
 - `CHROME_PATH=/path/to/chromium node tests/name-visual.cjs /path/to/baseline.html` 分别对比 320、390、768 像素宽度下输入总价后的主页面及取消复核、按原结果应用后的主页面，同时检查名单、底栏总价与报单。两份 HTML 在同一 Chromium 进程使用相同视口、字体和渲染设置，排除本次有意更改的弹窗。
+
+### 昵称、性能和跨版本验证
+
+统一入口 `bash tests/run-all.sh --fast` 包含下列确定性检查，可用 `--only=名称` 单独运行。
+
+| 名称 | 验证内容 |
+| --- | --- |
+| types | TypeScript 严格检查结算引擎 JS 和编译期反例，禁止输出产物 |
+| duration | 时长输入、跨日、结算档位、同值格式单选、错误拦截及回填 |
+| nickname | 三种锁定字段的空值、数字、旧存储、Cookie 兜底及备份 |
+| namepure | 姓名纯逻辑，默认用独立的顺序查找实现作为对照 |
+| priceindex | 查价、切库、来源、可变对象、搜索缓存和工作量。无基线时做同版回归 |
+| workload | 短查询、价格变化与候选一致性、归一化次数、拼音复用、历史分页、加价、复制重试、清空及回填 |
+| workloadimport | 旧备份、首次或后续拒写时的回滚、重试与撤销 |
+
+跨版本检查从仓库根目录运行。保留一份独立的上一版 HTML，选用支持多价格库和姓名复核的版本。常规 CI 不依赖旧包。下方浏览器专项需要另备 Playwright 和可用的 Chromium。
+
+```bash
+bash tests/compare-baseline.sh /path/to/previous.html
+export CHROME_PATH=/path/to/chromium
+node tests/nickname-touch.cjs
+node tests/duration-touch.cjs
+node tests/name-touch.cjs
+node tests/name-visual.cjs /path/to/previous.html
+node tests/workload-visual.cjs /path/to/previous.html
+node tests/workload-bench.cjs /path/to/previous.html index.html
+node tests/workload-bench.cjs /path/to/previous.html index.html --queries
+```
+
+浏览器测试只加载本地 HTML，拦截外部请求。高频操作使用合成数据，按空库、40 项、240 项和三库各 80 项分组。每种操作交替执行两版，预热 3 次再测量 15 次，报告同步耗时中位数与 P90。每次也比较返回值和相关区域内容。布局测量不涵盖整帧绘制，浏览器模拟不能替代手机实机验证。复测时单独运行计时脚本，保留所有轮次，避免在共享 CI 中用毫秒数决定是否通过。
+
+单文件候选尚未打包时，旧的正式 OTA 与工作区故意不同。若要验证打包相关规则，在独立副本中生成配对的临时包和清单。不要将它们作为正式版本提交。
+
+参数 `--queries` 单独比较大量命中、精确命中和无匹配，每项预热 5 次后交替测量 100 次。
+
+### 时长计算
+
+- `bash tests/run-all.sh --only=duration` 运行输入和订单回填检查。
+- `node tests/duration.cjs index.html /path/to/previous.html` 额外遍历 0 至 1439 分钟，每分钟核对自动、零局、上限前一局、上限和超过上限一局五种情况。此项比较引擎结果，界面在缺失时间、无有效局数或输入错误时的拦截另有断言。
+- `CHROME_PATH=/path/to/chromium node tests/duration-touch.cjs` 检查弹窗等宽等高、首次打开、横竖屏、缩小可视区域、展开依据、连续输入和回填。使用浏览器模拟触控，实际的系统键盘和安全区需另行在设备上复核。

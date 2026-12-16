@@ -44,7 +44,8 @@ function eq(a, b) {
 }
 function t(name, actual, expected) { checks[name] = { ok: eq(actual, expected), actual, expected }; }
 t.ok = function (name, cond, actual) { checks[name] = { ok: !!cond, actual }; };
-const J = o => JSON.stringify(o);
+// 条件断言允许省略 expected，失败时也要能打印完整报告。
+const J = o => JSON.stringify(o) ?? String(o);
 
 (async () => {
   const dom = new JSDOM(html, {

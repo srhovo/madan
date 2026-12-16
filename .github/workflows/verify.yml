@@ -53,8 +53,7 @@ jobs:
         with:
           python-version: '3.11'
 
-      # 防线里只有 jsdom 是外部依赖（架构快照 / 内联完整性 / 喂入链路 /
-      # DOM 全链路 / 组合联动 五套要用），Python 侧全用标准库。
+      # 测试依赖为 jsdom 与 TypeScript，均不打包进应用。
       # playwright 不是测试依赖，故 CI 无需浏览器，跑得很快。
       - name: 安装测试依赖（锁定版本）
         run: npm ci

@@ -37,14 +37,15 @@
 - 先搜索老板或派单，点「新增」填写昵称、派单和折数。收起可保留本次输入，取消会清空。最近老板可存入或同步。
 - 自动记忆常用老板昵称、派单、折扣
 - 输入时按使用频率、时间、拼音智能排序联想
-- 支持锁定老板字段，批量清除订单时保留
+- 陪陪、派单和老板都可锁定，允许锁定空白。精简布局锁定后，输入框旁的锁键会收起，点标题行的「解锁」可取消。切回完整布局会重新显示锁键。
 
 ### 名字提取
 从微信群聊文本中批量提取陪陪名字，三种模式：
 - **拍一拍模式**：识别"拍了拍 XXX"
 - **@ 模式**：识别 @XXX
 - **接龙模式**：识别"1. XXX / 2. XXX"格式
-- 内置学习系统：用户纠正过的名字自动保存，下次自动修正
+- 有疑点时自动打开核对。点名字即可修改，保存核对后，只有主动确认和修改的名字会被记住。点「忽略」并保存会长期忽略该名字，可在「已保存名字」中恢复。
+- 直接修改提取结果只影响本次名单。未处理完疑点也可点「应用到陪陪」，再选择返回核对或继续应用。
 - 自动过滤平台前缀、Emoji、重复名
 
 ### 历史与备份
@@ -71,7 +72,7 @@ webView.loadUrl("file:///android_asset/index.html")
 整个应用是一个 `index.html`，HTML / CSS / JS 全部内联，无外部依赖：
 - 首屏只需一个请求，加载即可用
 - 适合 GitHub Pages 直出与 WebView 离线打包
-- 无构建工具、无 npm install、无版本锁定
+- 运行页面无需安装依赖。开发时请通过 npm ci 还原锁定的测试依赖，改动外部源码后同步对应内联副本。
 
 ### 分层设计
 虽为单文件，但内部严格分层：
@@ -94,8 +95,13 @@ webView.loadUrl("file:///android_asset/index.html")
 - 学习数据持久化：纠正过的名字与确认过的名字分别存储，逐次自改善
 - 预处理滤除平台前缀、Emoji、重复项
 
+### 时长计算
+- 起止时间支持跨午夜。两个局数框都留空时自动匹配时长档位。若指定总局数，可手填达标局数或使用“全达标”。
+- 可选标准结算、实际时长或折算局数。确认时将所选值追加到服务类型并同步服务时长。点击“结算依据”可查看匹配原因。
+- 时长与提取弹窗共享尺寸规则。键盘遮挡时，时长弹窗按可见区域收缩，正文可单独滚动。
+
 ### 懒加载
-非首屏功能（数据备份、时长计算器）以内联 chunk 形式存储，通过 `requestIdleCallback` 在浏览器空闲时加载，不阻塞首屏渲染。
+非首屏功能（数据备份、时长计算器）以内联 chunk 形式存储，通过 `requestIdleCallback` 在浏览器空闲时加载，不阻塞首屏渲染。若在预加载完成前打开时长计算，首次点击会直接请求该模块。
 
 ### 安全性
 - 不使用 `eval` 执行动态代码，懒加载 chunk 通过临时 `<script>` 标签注入
@@ -141,7 +147,7 @@ webView.loadUrl("file:///android_asset/index.html")
 ├── src/engines/        # 结算引擎源码，按原位置拼回同一脚本
 ├── src/chunks/         # 懒加载 chunk 的【源文件】（8.3.34 起为唯一可读之处，A4）
 │   ├── dataPortability.js                             # 数据备份/导入 Feature（约 1118 行）
-│   └── durationCalculator.js                          # 时长计算器 Feature（约 273 行）
+│   └── durationCalculator.js                          # 时长计算器 Feature
 │                       # ⚠️ index.html 里的 __INLINE_CHUNKS_RAW__ 由本目录生成，
 │                       #    改完请运行 node tools/build-inline-chunks.js
 ├── test-engine.js      # 引擎单元测试（Node 隔离运行，L3 核心回归，126 项）
@@ -192,10 +198,13 @@ webView.loadUrl("file:///android_asset/index.html")
 ## 测试
 
 ```bash
-npm ci                             # JS 侧测试需要（锁定 jsdom 版本；不要用 npm install 裸装）
+npm ci                             # JS 侧测试需要（锁定 jsdom 和 TypeScript 版本；不要用 npm install 裸装）
+
+npm run typecheck                   # 检查实际结算引擎和类型反例
+bash tests/compare-baseline.sh /path/to/previous.html  # 名单、价格库、报单和状态差分
 
 # 推荐：统一入口，一次跑完全部防线
-bash tests/run-all.sh              # 全量（含约 4 分钟变异测试）
+bash tests/run-all.sh              # 全量（含变异测试）
 bash tests/run-all.sh --fast       # 日常提交：跳过变异测试
 bash tests/run-all.sh --fast --require-package   # CI / 发版：缺包即判失败
 
@@ -302,7 +311,7 @@ node tools/css-diff-check.js <改动前.html> <改动后.html>
 
 ## 版本
 
-当前版本：`8.4.54`
+当前版本：`8.4.55`
 
 版本规则：第三位用于内部修订；第二位在整体达到预期、无已知阻断并确认可交付后晋升。
 
