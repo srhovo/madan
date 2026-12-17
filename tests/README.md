@@ -15,6 +15,10 @@
 | `hint-dynamic.js` | **新增** | 辅助提示随实际情况变化专项（重点守刷新链路），含反向验证 |
 | `gift-quantity.js` | **新增** | 礼物码单「单价 × 个数 = 总价」专项（重点守动态注入元素的绑定与显隐），含 6 种反向验证 |
 | `hint-layout.js` | **新增** | 输入框提示文案 + 动态控件类名专项（**真实浏览器**；守提示消失/截断/折行与 classname 这类无效属性），含反向验证 |
+| `percent-card.js` | **新增** | 单子百分比加价与礼物扣卡费专项：96,000 组百分比舍入、8,985 组扣款边界、项目范围、分成、超额拦截、历史与备份往返、连点重试 |
+| `percent-card-touch.cjs` | **新增** | 上述功能的触屏端到端（**真实浏览器**）：五档宽度 × 完整/精简、提示与清空恢复、卡费备注保护、历史回填；需 playwright-core 与 Chromium |
+| `fee-compare.cjs` | **新增** | 与上一版逐组对照原结算/模板、原固定与关键词规则及表单结果（需旧版 HTML） |
+| `fee-negative.py` | **新增** | 注入 5 处计价错误，验证百分比/卡费专项测试能明确报红 |
 | `gift-combo.js` | **新增** | 礼物码单多礼物组合（`5满天星+3同心结`）+ 按码单类型隐藏时长那一组 + 服务类型提示分流专项，含反向验证 |
 | `gift-fill.js` | **已加固** | 逐项补价（一次补一个、按确定换下一个）+ 纯数字也出候选 + 测试版号不占正式序列专项，含 4 组反向验证 |
 | `gift-fill-ui.js` | **新增** | 补价那一排的宽度与按钮可见性（**真实浏览器 / 三档窄屏**）：守「确定·换XX」被裁字、按钮要到「打完组合」就出现、记忆库已有价不重复要求补，含 3 组反向验证（分别报红 21/4/13 项） |
@@ -54,7 +58,7 @@ npm ci                # 还原锁定的 jsdom 和 TypeScript
 bash tests/run-all.sh              # 全量（含变异测试）
 bash tests/run-all.sh --fast       # 跳过变异测试（日常提交用）
 bash tests/run-all.sh --only=chain # 只跑某一套
-# --only 可选: engine | chunk | arch | chain | dom | combo | fullchain | mutate | package | version | alias | historyrefill | hints | giftqty | hintlayout
+# --only 可选: engine | chunk | arch | chain | dom | combo | fullchain | mutate | package | version | alias | historyrefill | hints | giftqty | hintlayout | percentcard | giftfill | giftfillui | multilibrary | metalayout | ruleid | seasonpair | reg854 | amountprop | xss | uiadapt | dashboard | anchors
 ```
 
 退出码 `0` 全通过 / `1` 有套件失败。可直接挂 CI。
@@ -340,6 +344,13 @@ node tests/workload-bench.cjs /path/to/previous.html index.html --queries
 单文件候选尚未打包时，旧的正式 OTA 与工作区故意不同。若要验证打包相关规则，在独立副本中生成配对的临时包和清单。不要将它们作为正式版本提交。
 
 参数 `--queries` 单独比较大量命中、精确命中和无匹配，每项预热 5 次后交替测量 100 次。
+
+### 百分比加价与礼物卡费
+
+- `bash tests/run-all.sh --only=percentcard` 运行 `percent-card.js`，覆盖单子百分比加价与礼物扣卡费的舍入、范围、超额拦截、历史与备份往返、连点重试和跨库场景。
+- `node tests/fee-compare.cjs /path/to/previous.html index.html` 对照上一版的原结算与输出模板、固定/关键词/未匹配规则及表单预览结果，确认原有行为不变。
+- `python3 tests/fee-negative.py index.html` 向临时副本注入 5 处计价错误，验证专项测试能明确报出断言失败。
+- `CHROME_PATH=/path/to/chromium node tests/percent-card-touch.cjs index.html [截图目录] [基线HTML]` 使用触屏模拟检查 360 至 1024 五档宽度下的完整/精简布局，覆盖提示恢复、卡费备注保护、清空与历史回填。需要另备 playwright-core。
 
 ### 时长计算
 

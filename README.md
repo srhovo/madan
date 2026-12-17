@@ -21,6 +21,7 @@
 - 录入陪陪、派单、老板、单价、数量 / 时长、备注
 - 自动计算：折扣后总价 → 团抽成 → 平台抽成 → 陪陪到手
 - 支持自定义分成比例（默认 5/20/75 与 10/20/70 两档）。先选单子或礼物模式，填齐团抽、派抽、陪陪到手三项并核对合计。创建时可选「仅保存」或「保存并使用」，重置输入保留所选模式。
+- 礼物码单的加价框变为「扣卡费」：在每人分成到手后按人扣一次，总价、团抽和派抽不变。卡费自动写入备注，超出每人到手金额时不能生成；切换码单类型会清空费用。
 - 折数输入兼容多种写法，`8` / `80` / `0.8` 均识别为 8 折
 
 ### 价格库
@@ -28,7 +29,7 @@
 - 每个库支持：
   - **精确单价**：按服务类型直接设定单价，点列表左侧填入本单，右侧可编辑或删除
   - **区间规则**：按段位 / 星数 / 名次自动匹配单价，带冲突检测
-  - **加价**：在加价框填写数字、触发词或临时加价。备注只记录文字，未入库服务也能加价。
+  - **加价**：在加价框填写固定金额、百分比（如 `50%`）、触发词或临时加价。百分比按所选项目原小计乘一次，再算折扣与分成；默认全部项目，多项目可点选单项。备注只记录文字，未入库服务也能加价。
   - **礼物名称记忆**：输入礼物名自动联想对应金额
 - 旧版单价记忆可自动迁移到新价格库
 - 当前库始终参与查价。合并查价时，不同 ID 的同名加价规则可同时命中。例如原价 100 元、2 局，两库每局分别加 10 和 20 元，合计 160 元。只需一次加价时，可仅使用目标库或填写本单数字加价。
@@ -170,6 +171,10 @@ webView.loadUrl("file:///android_asset/index.html")
 │   ├── ui-adaptive.js                                 # 界面可用性与平板自适应（字号/对比度/命中区/列数）
 │   ├── preview-boundaries.js    # 同步预览、人数提示、价格库拒写恢复
 │   ├── settlement-build.js     # 结算引擎同步与生成边界
+│   ├── percent-card.js         # 单子百分比加价与礼物扣卡费专项（表单/归档/备份/回填）
+│   ├── percent-card-touch.cjs  # 上述功能的触屏端到端（需 playwright-core 与 Chromium）
+│   ├── fee-compare.cjs         # 与上一版结算、模板和表单结果的一致性对照
+│   ├── fee-negative.py         # 百分比/卡费计价变异反向验证
 │   └── run-all.sh                                     # 统一测试入口（全部防线一次跑完）
 ├── tools/             # 开发工具（非运行时依赖，不参与 index.html）
 │   ├── sync-settlement.js      # src/engines/ProjectSettlementEngine.js → index.html
@@ -220,6 +225,10 @@ node tests/combo.js index.html ./combo.json
 node tests/project-chain.js index.html ./project-chain.json
 node test-engine.js index.html                # 版本号自动从 APP_VERSION 提取
 python3 tests/mutate-chain.py      # 变异测试：验证断言不是「假的绿」
+node tests/percent-card.js index.html         # 百分比加价与礼物卡费
+node tests/fee-compare.cjs /path/to/previous.html index.html
+python3 tests/fee-negative.py index.html
+CHROME_PATH=/path/to/chromium node tests/percent-card-touch.cjs index.html
 
 # 发布专项（run-all.sh 已含前两者）
 python3 tests/check-package-selfcontained.py madan-<版本>.zip   # 包必须自包含

@@ -528,9 +528,13 @@
  .input-group.field-note textarea { height: 44px; min-height: 44px; padding-top: 11px; padding-bottom: 11px; line-height: 1.3; overflow-y: auto; transition: border-color var(--transition-base), box-shadow var(--transition-base); }
  /* 8.3.19：备注提示字号对齐折数内联提示（10.5px），手机/平板、安卓/iOS 显示一致；textarea 提示超宽自动换行为浏览器原生行为 */
  .input-group.field-note textarea::placeholder { font-size: 10.5px; line-height: 1.2; }
- /* 8.3.20：加价框改用折数同款两行内联提示（"直接输入"/"关键词/数字"），input placeholder 退为透明占位；输入后隐藏、清空后恢复 */
- /* 与折数框不同：hint 挂在含 label 的 .input-group 内，inset:0 会连 label 一起覆盖，故显式下移到贴底 44px（加价 input 固定高）只覆盖输入区；error 仅在非空校验失败时占位，彼时 hint 必已隐藏，时序不冲突 */
- #primaryFieldsContainer .field-surcharge .discount-inline-hint { top: auto; bottom: 0; height: 44px; }
+ /* 加价和扣卡费共用输入框。空值时没有清除按钮，两行提示在标签下面的 44px 输入区居中。 */
+ #primaryFieldsContainer .field-surcharge .discount-inline-hint {
+   inset: auto 4px 0;
+   height: 44px;
+   line-height: 1.26;
+   white-space: nowrap;
+ }
  #primaryFieldsContainer .field-surcharge > input:not(:placeholder-shown) ~ .discount-inline-hint { display: none; }
  #primaryFieldsContainer .field-surcharge > input::placeholder,
  #primaryFieldsContainer .field-surcharge > input::-webkit-input-placeholder { color: transparent; }
@@ -4099,8 +4103,7 @@ html body #primaryFieldsContainer .nickname-field>.input-clear-btn.name-clear::b
 html body #primaryFieldsContainer .nickname-field>.input-clear-btn.name-clear::after{content:none!important;display:none!important}
 /* 让加价结果在备注与加价的整行下方展示，同时兼容窄栏。 */
 #primaryFieldsContainer #feePanel{grid-column:1/-1;background:#f0f6fc;border:1px solid #d6e3f1;border-radius:12px;padding:10px 11px;color:#25486b;min-width:0;font-size:13px;margin:2px 0 10px;line-height:1.6}
-#primaryFieldsContainer #feePanel[hidden],#feePanel [hidden],
-#primaryFieldsContainer .field-surcharge > #surcharge[data-order-cleared] ~ .discount-inline-hint {display:none!important}
+#primaryFieldsContainer #feePanel[hidden],#feePanel [hidden]{display:none!important}
 #feePanel #surchargeStatus{padding:0;margin:0;border:0;background:none;font-size:13px;color:#385571;white-space:pre-line;overflow-wrap:anywhere;line-height:1.7}
 #feePanel #surchargeStatus.success{color:#116258;font-weight:600}
 #feePanel #surchargeStatus.error{color:#a33529}
@@ -4206,6 +4209,7 @@ html body #typeSuggestList[data-suggestion-owner="surcharge"] {display:none!impo
  <li><strong>录单四步：</strong>填总价与派单 → 填陪陪与老板 → 按需填折数、加价、时长 → 生成订单。</li>
  <li><strong>两个按钮的小门道：</strong>「单子码单」「礼物码单」按钮<b>再点一次会换分成比例</b>，不用去别处找。</li>
  <li><strong>多陪一：</strong>陪陪名字用空格、逗号、顿号分开；总价按人数算，到手金额按人均显示。</li>
+ <li><strong>加价与卡费：</strong>单子码单的加价框可填金额、百分比（如 50%）或关键词；礼物码单该框变为扣卡费，按每人到手扣除并自动写入备注。</li>
  <li><strong>名字提取：</strong>粘贴聊天记录自动认名字，先确认再应用，认错了能改、改过的名字下次会记住。</li>
  <li><strong>本地保存：</strong>数据只存在这台设备上；清理浏览器数据或换设备可能丢失，换设备前先做「数据备份」。</li>
  </ul>
@@ -4239,8 +4243,10 @@ html body #typeSuggestList[data-suggestion-owner="surcharge"] {display:none!impo
  <dt>服务类型清空，是在「结束这一单」</dt>
  <dd>清空后如果重新填的是同一个项目（只是改了时长），单价会自己接回来、总价立刻刷新；换成别的项目名，旧单价就不再用，防止上一单的价串到下一单。</dd>
 
- <dt>加价关键词要指定谁加价</dt>
- <dd>有多个项目时，加价框写的关键词系统不知道该加在哪个项目上，会提示你选一下加价范围；只有一个项目时不用选。</dd>
+ <dt>礼物单如何扣卡费</dt>
+ <dd>切到礼物码单，原加价框变为扣卡费。先按原比例算出每人到手，再每人扣一次。到手 120.4 元填 15，实收 105.4 元，总价、团抽和派抽不变。卡费自动写入备注，清空扣卡费即可取消。超出到手金额时无法提交。切换码单类型会清空这项费用。</dd>
+ <dt>加价可以填数字、百分比或关键词</dt>
+ <dd>单子码单填 5，按每局或每小时加 5 元。填 50%，选中的项目原价乘 1.5，再算折扣和分成。默认全部项目，多项时可点选其中一项。只填了整笔原价时，百分比按整笔算，指定单项要先补齐分项价格。</dd>
 
  <dt>锁定后「全部清除」不会清掉它</dt>
  <dd>锁定的派单、老板、陪陪在点「全部清除」时不会被清掉，只会回到锁定的那个值。想清掉得先解锁。</dd>
@@ -6576,6 +6582,16 @@ class InlineChunkLoader {
  return discountText ? (raw ? `${discountText} ${raw}` : discountText) : raw;
  }
 
+ // 空白、0 都表示不扣费。按十进制金额直接取分，拒绝负数、指数和多余小数。
+ static parseCardFee(raw) {
+ const text = String(raw ?? '').normalize('NFKC').trim();
+ if (!text) return 0;
+ if (!/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(text)) return null;
+ const [whole, fraction = ''] = text.split('.');
+ const cents = Number(whole + fraction.padEnd(2, '0'));
+ return Number.isSafeInteger(cents) && Math.round(cents / 100 * 100) === cents ? cents / 100 : null;
+ }
+
  static computeCalculationResult(context) {
  let discountedPrice = context.totalPrice * context.appliedDiscount;
  if (context.peiPeiCount > 1) discountedPrice *= context.peiPeiCount;
@@ -6615,6 +6631,20 @@ class InlineChunkLoader {
  result.groupCommission = groupCents / 100;
  result.platformCommission = platformCents / 100;
  result.earnings = (totalCents - groupCents - platformCents) / 100;
+ }
+ // 卡费是礼物单每人的固定扣款。在原有尾差和人均结算之后扣，绝不参与总价或分成。
+ if (context.currentMode === 2 && context.cardFee !== undefined && context.cardFee !== 0) {
+   const before = cents(result.earnings);
+   if (!(context.cardFee > 0)) {
+     result.cardFeeError = '卡费请填非负金额，最多两位小数';
+   } else if (!Number.isSafeInteger(before)) {
+     result.cardFeeError = '到手金额超出可计算范围，请核对礼物总价';
+   } else {
+     const fee = Math.round(context.cardFee * 100);
+     result.beforeCardFee = before / 100;
+     if (fee > before) result.cardFeeError = '卡费超出每人到手金额，请改为 ' + result.beforeCardFee + ' 元或以下';
+     else result.earnings = (before - fee) / 100;
+   }
  }
  return result;
  }
@@ -6659,6 +6689,7 @@ class InlineChunkLoader {
  note: context.noteRaw,
  noteRaw: context.noteRaw,
  surchargeRaw: String(context.surchargeRaw ?? ''),
+ ...(context.currentMode === 2 && context.cardFee > 0 ? {cardFee: context.cardFee} : {}),
  noteDisplayBase: String(context.noteDisplayBase ?? context.noteRaw ?? ''),
  noteDisplay: finalNote,
  orderText: this.buildOrderText(context, result, finalNote),
@@ -7811,15 +7842,20 @@ class SurchargeRuleEngine {
  const activeRules = this.normalizeRules(rules).filter(rule => rule.enabled);
  const surchargeText = String(options?.surchargeText ?? '').trim();
  const manualSurcharge = this.parseManualSurcharge(surchargeText);
+ const percent = /[%％]/.test(surchargeText) ? ProjectSettlementEngine.parsePercent(surchargeText) : null;
  // 8.3.19：加价候选选择器传来的目标项目下标。-1 = 未指定，完全走旧的「裸关键词+多项目报错」路径
  const targetIndex = Number.isInteger(options?.targetIndex) ? options.targetIndex : -1;
  // 8.3.19：候选选择器显式选了「全部项目」时为 true —— 与「未指定」语义区分开
  const targetAll = options?.targetAll === true;
  // 8.3.19：加价职能完全归加价输入框，备注不再参与加价关键词匹配（备注框提示文案已同步移除）
  const combinedNote = surchargeText;
- const matched = manualSurcharge !== null ? [] : activeRules.map(rule => ({ rule, mention: this.findRuleMention(combinedNote, rule) })).filter(item => item.mention.matched);
+ const matched = manualSurcharge !== null || percent !== null ? [] : activeRules.map(rule => ({ rule, mention: this.findRuleMention(combinedNote, rule) })).filter(item => item.mention.matched);
  const baseAggregate = ProjectSettlementEngine.aggregateProjects(sourceProjects);
- if (!matched.length && manualSurcharge === null) return { ok: true, triggered: false, projects: sourceProjects, aggregate: baseAggregate, applications: [], errors: [] };
+ if (percent === null && /[%％]/.test(surchargeText)) {
+ return { ok:false, triggered:true, projects:sourceProjects, aggregate:baseAggregate, applications:[],
+ errors:[{ code:'percent-invalid',message:'请输入正百分比，例如 50% 或 12.5%' }] };
+ }
+ if (!matched.length && manualSurcharge === null && percent === null) return { ok: true, triggered: false, projects: sourceProjects, aggregate: baseAggregate, applications: [], errors: [] };
  const errors = [];
  const applications = [];
  const byProject = new Map();
@@ -7872,17 +7908,19 @@ class SurchargeRuleEngine {
  if (sourceProjects.length > 1 && !targetAll && targetIndex >= 0 && targetIndex < sourceProjects.length) {
  manualIndexes = [targetIndex];
  }
- if (manualSurcharge !== null && manualIndexes.length) {
+ if ((manualSurcharge !== null || percent !== null) && manualIndexes.length) {
  manualIndexes.forEach(index => {
  const project = sourceProjects[index];
  const settleType = project?.quantityMode === 'hour' ? 'hour' : 'round';
  const application = {
- ruleId: 'manual_surcharge',
+ ruleId: percent === null ? 'manual_surcharge' : 'manual_percent',
  name: '加价',
- keyword: String(manualSurcharge),
+ keyword: percent === null ? String(manualSurcharge) : percent + '%',
  target: project?.serviceDisplay || project?.serviceRaw || `第${index + 1}项`,
  settleType,
- unitPrice: manualSurcharge,
+ unitPrice: percent === null ? manualSurcharge : ProjectSettlementEngine.roundThree(
+   ProjectSettlementEngine.withPercent(project.baseUnitPrice ?? project.unitPrice, percent) - (project.baseUnitPrice ?? project.unitPrice)
+ ),
  projectIndex: index
  };
  applications.push(application);
@@ -8671,6 +8709,27 @@ class ProjectSettlementEngine {
  return this.formatDuration(totalMinutes);
  }
 
+ // 百分比只认完整的正数和一个百分号。保留千分位，与项目小计精度一致。
+ /** @param {unknown} value @returns {number | null} */
+ static parsePercent(value) {
+ const match = /^(\d+(?:\.\d{1,3})?|\.\d{1,3})\s*%$/.exec(String(value ?? '').normalize('NFKC').trim());
+ const rate = match ? Number(match[1]) : 0;
+ return rate > 0 && Number.isSafeInteger(Math.round(rate * 1000)) ? rate : null;
+ }
+
+ /** @param {number} base @param {number} rate @returns {number} */
+ static withPercent(base, rate) {
+ // 原小计和百分数各有三位小数。整数域乘除避免 2.135 × 150% 的半厘被舍掉。
+ const units = Math.round(base * 1000);
+ const factor = 100000 + Math.round(rate * 1000);
+ if (!Number.isSafeInteger(units) || !Number.isSafeInteger(factor)) return NaN;
+ const product = units * factor;
+ if (Number.isSafeInteger(product)) return Math.round(product / 100000) / 1000;
+ // 极大金额才走精确乘法，超出安全范围的结果由本单校验拦截。
+ const rounded = (BigInt(units) * BigInt(factor) + BigInt(50000)) / BigInt(100000);
+ return Number(rounded) / 1000;
+ }
+
  /** @param {ProjectInput} raw @param {number} index @returns {ProjectResult} */
  static createProject(raw = {}, index = 0) {
  const quantityMode = this.normalizeMode(raw.quantityMode);
@@ -8683,8 +8742,10 @@ class ProjectSettlementEngine {
  if (baseUnitPrice === null) return { ok: false, error: '单价必须大于0', project: null };
  const surchargeSeen = new Set();
  const surcharges = (Array.isArray(raw.surcharges) ? raw.surcharges : []).map((item, surchargeIndex) => {
- const unitPrice = PriceRuleEngine.normalizePositivePrice(item?.unitPrice);
  const ruleId = String(item?.ruleId || `history_surcharge_${surchargeIndex}`);
+ const rate = ruleId === 'manual_percent' ? this.parsePercent(item?.keyword) : null;
+ const unitPrice = rate === null ? PriceRuleEngine.normalizePositivePrice(item?.unitPrice)
+ : this.roundThree(this.withPercent(baseUnitPrice, rate) - baseUnitPrice);
  if (unitPrice === null || surchargeSeen.has(ruleId)) return null;
  surchargeSeen.add(ruleId);
  return {
@@ -8702,7 +8763,13 @@ class ProjectSettlementEngine {
  const calculationQuantity = Number.isFinite(Number(quantity.calculationQuantity))
  ? Number(quantity.calculationQuantity)
  : Number(quantity.billingQuantity);
- const subtotal = this.roundThree(effectiveUnitPrice * calculationQuantity);
+ // 百分比以项目原小计为基数。先把加成折成三位单价再乘时长会放大舍入误差。
+ // 旧单、导入和实时计算共用该路径，绝不对已经加过价的 subtotal 再乘一次。
+ const fee = surcharges.length === 1 ? surcharges[0] : null;
+ const percent = fee?.ruleId === 'manual_percent' ? this.parsePercent(fee.keyword) : null;
+ const subtotal = percent === null
+ ? this.roundThree(effectiveUnitPrice * calculationQuantity)
+ : this.withPercent(this.roundThree(baseUnitPrice * calculationQuantity), percent);
  return {
  ok: true,
  error: '',
@@ -12032,10 +12099,8 @@ class AppShellRenderer {
  inputType: 'text',
  /* 8.3.20：placeholder 退为透明占位（供 :placeholder-shown 判定），实际提示由两行内联提示承载，形式与折数输入框一致 */
  placeholder: ' ',
- /* 8.3.40：回到参考版两行。8.3.38 的「填数字直接加 / 填关键词套用规则」信息更全，
-    但每行 6~7 个字，在这个只有 106px 宽的框里会被挤成三行、文字压扁 ——
-    提示再准，看不清也没用。「直接输入 / 关键词/数字」两行各 4~5 字，稳。 */
- inlineHint: ['直接输入', '关键词/数字']
+ /* 两行内联提示沿用原来的窄框，礼物模式由 updateFeeMode 切换。 */
+ inlineHint: ['数字或百分比', '也可填关键词']
  }
  ];
  }
@@ -12421,11 +12486,15 @@ class EventDelegationFeature extends FeatureBase {
  }
 
  const context = this.buildCalculationContext();
- if (context.surchargeError) {
- app.focusInvalidInput(app.el.inputs.surcharge, context.surchargeError);
+ const result = this.settleForOutput(context);
+ const error = context.surchargeError || result?.cardFeeError;
+ if (error) {
+ this.resetResults();
+ // 具体原因已在输入框下持续显示。避免纠正后旧的超额浮窗仍遮着表单。
+ const inline = result?.cardFeeError && app.el.surchargeStatus?.getClientRects().length;
+ app.focusInvalidInput(app.el.inputs.surcharge, inline ? '' : error);
  return false;
  }
- const result = OrderEngine.computeCalculationResult(context);
  const finalNote = OrderEngine.buildOrderNote(context.noteDisplayBase ?? context.noteRaw, context.discountInput, context.discountOverlayInput, context.currentMode);
 
  this.renderCalculationOutput(context, result, finalNote);
@@ -12460,14 +12529,17 @@ class EventDelegationFeature extends FeatureBase {
  // 需求7：订单详情实时预览（纯渲染：不落历史、不弹提示、不滚动聚焦，失败静默）
  runLiveCalculation() {
  try {
- if (!this.getGenerationReadiness().ready) return false;
+ if (!this.getGenerationReadiness().ready) {
+   if (this.app.currentMode === 2) this.app.surchargeFeature?.renderCardStatus();
+   return false;
+ }
  // 编辑中的折数只解析，不向输入框写回规范化的值。
  // 仅覆盖同步预览读取。无效输入已返回，正式生成和结果写回不进入快照。
  const context = this.app.priceLibraryStore.runWithNormalizedSnapshot(
    this.app.priceLibraries, () => this.buildCalculationContext({ preview: true })
  );
- if (context.surchargeError) return false;
- const result = OrderEngine.computeCalculationResult(context);
+ const result = this.settleForOutput(context);
+ if (!result || result.cardFeeError) return false;
  const finalNote = OrderEngine.buildOrderNote(context.noteDisplayBase ?? context.noteRaw, context.discountInput, context.discountOverlayInput, context.currentMode);
  this.renderCalculationOutput(context, result, finalNote);
  return true;
@@ -12475,6 +12547,13 @@ class EventDelegationFeature extends FeatureBase {
  appLogSilent(error);
  return false;
  }
+ }
+
+ settleForOutput(context) {
+ if (context.surchargeError) return null;
+ const result = OrderEngine.computeCalculationResult(context);
+ if (context.currentMode === 2) this.app.surchargeFeature?.renderCardStatus(context.cardFee, result);
+ return result;
  }
 
  syncGenerationReadiness() {
@@ -12690,7 +12769,8 @@ class EventDelegationFeature extends FeatureBase {
  const duration = hasStructuredProjects
  ? projectSummary.durationText
  : (Number(app.currentMode) === 2 ? '' : (app.el.inputs.duration.value || ''));
- const noteRaw = app.el.inputs.note.value || '';
+ const cardFee = app.currentMode === 2 ? OrderEngine.parseCardFee(app.el.inputs.surcharge?.value) : 0;
+ const noteRaw = app.surchargeFeature?.manualNote?.() ?? app.el.inputs.note.value ?? '';
  const surchargeRaw = Number(app.currentMode) === 1 ? String(app.el.inputs.surcharge?.value ?? '') : '';
  const noteDisplayBase = app.surchargeFeature?.buildNoteDisplayBase?.() ?? noteRaw;
 
@@ -12718,6 +12798,7 @@ class EventDelegationFeature extends FeatureBase {
  duration,
  noteRaw,
  surchargeRaw,
+ cardFee,
  noteDisplayBase,
  peiPeiList,
  peiPeiCount,
@@ -12780,7 +12861,9 @@ class EventDelegationFeature extends FeatureBase {
  setOrderOutputText(el.groupCommission, '-');
  setOrderOutputText(el.platformCommission, '-');
  setOrderOutputText(el.earnings, '-');
- setOrderOutputText(el.orderOutput, '填写有效总价后自动预览');
+ const feeError = el.surchargeStatus?.classList.contains('error') && !el.surchargeStatus.parentElement.hidden
+   ? el.surchargeStatus.textContent : '';
+ setOrderOutputText(el.orderOutput, feeError || '填写有效总价后自动预览');
  }
  }
 
@@ -13302,7 +13385,7 @@ class LayoutFeature extends FeatureBase {
  { id: 'durationCalcBtn', label: '时长计算按钮', selector: '[data-layout-module="durationCalcBtn"]' },
  { id: 'type', label: '服务类型输入框', selector: '[data-layout-module="type"]' },
  { id: 'note', label: '备注输入框', selector: '[data-layout-module="note"]' },
- { id: 'surcharge', label: '加价输入框', selector: '[data-layout-module="surcharge"]' },
+ { id: 'surcharge', label: '加价 / 扣卡费输入框', selector: '[data-layout-module="surcharge"]' },
  { id: 'calculateBtn', label: '生成并复制按钮', selector: '[data-layout-module="calculateBtn"]' },
  { id: 'clearAllBtn', label: '全部清除按钮', selector: '[data-layout-module="clearAllBtn"]' },
  { id: 'bossMemoryEntry', label: '老板记忆库入口', selector: '[data-layout-module="bossMemoryEntry"]' },
@@ -16888,6 +16971,8 @@ class SurchargeFeature {
  this._surchargeTargetKey = 'all';
  this._surchargeComposing = false;
  this._feePreviewEpoch = 0;
+ this.cardNoteTag = '';
+ this.sharedManualTag = false;
  this._eventScope = new FeatureEventScope();
  }
 
@@ -16920,8 +17005,27 @@ class SurchargeFeature {
  if (source.closest('.pm-surcharge-edit')) return this.editRule(id);
  if (source.closest('.pm-surcharge-delete') && await this.app.showConfirm('确定要删除这条备注加价规则吗？')) this.deleteRule(id);
  });
- this._eventScope.on(this.el.inputs?.note, 'input', () => {
- this.queueFeePreview();
+ const note = this.el.inputs?.note;
+ // 备注开头是随卡费框变化的金额，手写区可照常粘贴、全选替换和使用中文输入法。
+ this._eventScope.on(note, 'beforeinput', event => {
+   const start = this.cardNoteTag.length;
+   if (!start || event.isComposing) return;
+   // 退格、长按删除或剪切不应留下半个卡费。改金额走扣卡费框。
+   if (event.inputType?.startsWith('delete') && note.selectionEnd <= start) {
+     event.preventDefault();
+     note.setSelectionRange(start,start);
+     return;
+   }
+   if (note.selectionStart < start) note.setSelectionRange(start, Math.max(start, note.selectionEnd));
+ });
+ this._eventScope.on(note, 'input', event => {
+   if (event.isComposing) return;
+   this.syncCardNote();
+   this.queueFeePreview();
+ });
+ this._eventScope.on(note, 'compositionend', () => {
+   this.syncCardNote();
+   this.queueFeePreview();
  });
  // 8.3.19：加价框输入时同步刷新候选面板与预览
  const surchargeInput = this.el.inputs?.surcharge;
@@ -16946,11 +17050,9 @@ class SurchargeFeature {
    },true);
  }
  this._eventScope.on(surchargeInput, 'focus', () => {
-   surchargeInput.removeAttribute('data-order-cleared');
    if (!this.savedFee && !this._surchargeComposing) this.renderSurchargeCandidates();
  });
  this._eventScope.on(surchargeInput, 'input', () => {
- if (surchargeInput.value) surchargeInput.removeAttribute('data-order-cleared');
  this.savedFee = null;
  document.getElementById('feeTemporary').value = '';
  if (!surchargeInput.value.trim()) this.resetFeeState();
@@ -16988,6 +17090,11 @@ class SurchargeFeature {
  // 8.3.21：数字与关键词共用同一条路径，renderSurchargeCandidates 内部对「无候选」自动收起面板
  handleSurchargeInput() {
  if (this._surchargeComposing) return false;
+ if (this.app.currentMode === 2) {
+   this.syncCardNote();
+   this.app.orderFlow.syncGenerationReadiness();
+   return true;
+ }
  const text = String(this.el.inputs?.surcharge?.value || '').trim();
  this._surchargeSuggestSignature = '';
  if (!text) this.hideSharedSuggestions();
@@ -17357,6 +17464,10 @@ class SurchargeFeature {
  feeKind() {
    const raw = String(this.el.inputs?.surcharge?.value || '').trim();
    if (!raw || this.app.currentMode !== 1) return { raw:'', enabled:false };
+   if (/[%％]/.test(raw)) {
+     const percent = ProjectSettlementEngine.parsePercent(raw);
+     return percent === null ? {raw,error:'百分比需大于 0，最多三位小数，例如 50%'} : {raw,enabled:true,percent};
+   }
    const number = SurchargeRuleEngine.parseManualSurcharge(raw);
    if (number !== null) return { raw,enabled:true,number };
 
@@ -17372,6 +17483,94 @@ class SurchargeFeature {
    return { raw, label, temporary:true, enabled:value !== null, value, error };
  }
 
+ manualNote() {
+   const text = this.el.inputs?.note?.value || '';
+   const tag = this.cardNoteTag;
+   if (!tag || !text.startsWith(tag) || this.sharedManualTag) return text;
+   return text.slice(tag.length).replace(/^ /, '');
+ }
+
+ cardNoteText(fee, raw) {
+   if (!(fee > 0)) return raw;
+   const tag = '卡费' + fee;
+   return raw === tag || raw.startsWith(tag + ' ') ? raw : tag + (raw ? ' ' + raw : '');
+ }
+
+ // 金额只读扣卡费输入框，绝不从手写备注反推。只移除本次生成的前缀。
+ syncCardNote() {
+   if (this.app.currentMode !== 2 && !this.cardNoteTag) return;
+   const input = this.el.inputs.note;
+   const fee = this.app.currentMode === 2 ? OrderEngine.parseCardFee(this.el.inputs.surcharge.value) : 0;
+   let raw = this.manualNote();
+   const tag = this.cardNoteText(fee, '');
+   // 粘贴已有的同额卡费行时只显示一份，不能把“卡费150”误识别为“卡费15”。
+   const match = !!tag && (raw === tag || raw.startsWith(tag + ' '));
+   if (match && this.cardNoteTag === tag && !this.sharedManualTag) raw = raw.slice(tag.length).replace(/^ /, '');
+   // 填卡费之前已有同额的手写备注，撤销扣款时仍要保留原文。
+   this.sharedManualTag = match && (this.cardNoteTag !== tag || this.sharedManualTag);
+   const value = this.cardNoteText(fee, raw);
+   this.cardNoteTag = tag;
+   if (value !== input.value) {
+     const delta = value.length - input.value.length;
+     const start = input.selectionStart, end = input.selectionEnd;
+     this.app.inputFlowFeature.setInputValue('note', value, {source:'system'});
+     if (document.activeElement === input) {
+       const pos = n => Math.max(this.cardNoteTag.length, n + delta);
+       input.setSelectionRange(pos(start), pos(end));
+     }
+   }
+ }
+
+ updateFeeMode() {
+   const input = this.el.inputs?.surcharge;
+   if (!input) return;
+   const gift = this.app.currentMode === 2;
+   const group = input.parentElement;
+   const label = group.querySelector('label[for="surcharge"]');
+   const hints = group.querySelectorAll('.discount-inline-hint > span');
+   if (!this.normalFeeLabels) this.normalFeeLabels = [label, ...hints].map(n => n.textContent);
+   const labels = gift ? ['扣卡费', '填写每人', '扣款金额'] : this.normalFeeLabels;
+   [label, ...hints].forEach((n,i) => { if (n.textContent !== labels[i]) n.textContent = labels[i]; });
+   group.querySelector('.input-clear-btn')?.setAttribute('aria-label','清除' + labels[0]);
+   input.setAttribute('inputmode', gift ? 'decimal' : 'text');
+   input.setAttribute('aria-describedby', 'surchargeStatus');
+ }
+
+ // 切换业务时清掉旧费用，尤其不能把单子加价后的自动报价当作礼物原价。
+ leaveFeeMode() {
+   const amount = this.el.inputs.totalPrice;
+   const owner = this.app.fieldProvenance?.get('totalPrice');
+   if (this.app.currentMode === 1 && this.el.inputs.surcharge.value && owner?.value === amount.value &&
+       ['combinedExpression','projectAggregate'].includes(owner.source)) {
+     const resolution = this.autoPriceFeature.getDraftSnapshot({render:false}).pricedAggregate.surchargeResolution;
+     if (resolution?.ok && resolution.triggered && !resolution.manual) {
+       const base = resolution.baseProjects ? resolution.base : ProjectSettlementEngine.aggregateProjects(
+         resolution.projects.map((p,i) => ProjectSettlementEngine.createProject({...p,surcharges:[]},i).project)
+       ).totalPrice;
+       const value = ProjectSettlementEngine.formatNumber(base);
+       this.app.inputFlowFeature.setInputValue('totalPrice', value, {source:owner.source});
+       if (owner.source === 'combinedExpression') this.autoPriceFeature._expressionTotalValue = value;
+     }
+   }
+   this.resetFeeState({clearOrder:true});
+ }
+
+ renderCardStatus(fee = OrderEngine.parseCardFee(this.el.inputs.surcharge.value), result) {
+   const box = document.getElementById('feePanel');
+   if (!box) return;
+   const status = box.querySelector('#surchargeStatus');
+   const error = result?.cardFeeError || (fee === null ? '卡费请填非负金额，最多两位小数' : '');
+   const message = error || (fee > 0 && result
+     ? '每人扣前 ' + result.beforeCardFee + ' − 卡费 ' + fee + ' ＝ 到手 ' + result.earnings + ' 元' : '');
+   const input = this.el.inputs.surcharge;
+   if (error) input.setAttribute('aria-invalid','true');
+   else input.removeAttribute('aria-invalid');
+   if (box.hidden === Boolean(message)) box.hidden = !message;
+   if (status.textContent !== message) status.textContent = message;
+   const state = 'surcharge-status' + (message ? ' show ' + (error ? 'error' : 'success') : '');
+   if (status.className !== state) status.className = state;
+ }
+
  queueFeePreview() {
    const epoch = this._feePreviewEpoch;
    this.app.scheduleUiTask('surchargeOrderPreview', () => {
@@ -17379,7 +17578,7 @@ class SurchargeFeature {
    });
  }
 
- // 统一清除本单加价和提示。旧单加载也需清理临时状态，但必须保留刚回填的触发词。
+ // 清除计算结果和临时状态，空框提示交给 :placeholder-shown。载入旧单时保留刚回填的触发词。
  resetFeeState({ clearOrder = false } = {}) {
    this._feePreviewEpoch += 1;
    this._surchargeTargetKey = 'all';
@@ -17388,9 +17587,10 @@ class SurchargeFeature {
    const input = this.el.inputs?.surcharge;
    if (clearOrder && input) {
      this.app.inputFlowFeature.setInputValue('surcharge', '', {source:'reset'});
-     input.setAttribute('data-order-cleared','');
-   } else if (input?.value) input.removeAttribute('data-order-cleared');
+   }
    if (clearOrder || input?.value) this._surchargeComposing = false;
+   input?.removeAttribute('aria-invalid');
+   if (clearOrder || !input?.value) this.syncCardNote();
    const custom = document.getElementById('feeTemporary');
    if (custom) custom.value = '';
    if (this.ownsSuggestionSurface()) this.hideSharedSuggestions();
@@ -17405,9 +17605,11 @@ class SurchargeFeature {
 
  restoreFeeState(order, projects) {
    this.resetFeeState();
+   if (Number(order?.mode) === 2) return this.syncCardNote();
    if (Number(order?.mode) !== 1 || !OrderEngine.getHistoryRawSurcharge(order)) return;
    const apps = Array.isArray(order.surchargeApplications) ? order.surchargeApplications.filter(a => a && typeof a === 'object') : [];
    const first = apps[0];
+   const percent = first?.ruleId === 'manual_percent' && ProjectSettlementEngine.parsePercent(order.surchargeRaw);
    const archivedBase = first?.manualBase;
    if (!projects.length && Number.isFinite(archivedBase) && archivedBase > 0) {
      this.app.inputFlowFeature.setInputValue('totalPrice', archivedBase, {source:'history'});
@@ -17417,10 +17619,12 @@ class SurchargeFeature {
    if (first?.temporary && +first.unitPrice > 0) document.getElementById('feeTemporary').value = String(first.unitPrice);
    const targets = this.feeScopes(projects).items;
    const indexes = new Set(apps.map(a => a.projectIndex));
-   if (targets.length > 1 && indexes.size === 1 && targets[first?.projectIndex] && !/[@＠]/.test(order.surchargeRaw)) {
+   if (targets.length > 1 && indexes.size === 1 && (!percent || projects.length) && targets[first?.projectIndex] && !/[@＠]/.test(order.surchargeRaw)) {
      this._surchargeTargetKey = 'p' + first.projectIndex;
      this._feeTargetNames = this.feeNames(targets);
    }
+   // 比例随原价重新算，不能沿用老单的固定差额。项目基价仍取历史快照。
+   if (percent) return;
    // 旧单的总价已含当时实际收取的加价。切换价格库或删除规则都不能使旧单重算。
    const note = String(order.noteRaw ?? '').trim();
    const display = String(order.noteDisplayBase ?? '').trim();
@@ -17469,7 +17673,8 @@ class SurchargeFeature {
    if (!namedTarget && this._feeTargetNames && this._feeTargetNames !== this.feeNames(items)) {
      return {...invalid('项目已变化，请重新指定加价范围'),needsTarget:true};
    }
-   const rules = kind.temporary
+   if (kind.percent && manual) return this.applyManualPercent(plain, items, kind.percent, invalid);
+   const rules = kind.percent ? [] : kind.temporary
      ? [{id:'temporary_surcharge',name:kind.label,keywords:[kind.label],prices:{round:kind.value,hour:kind.value},enabled:true}]
      : this.readLookupRules();
    const target = this.resolveSurchargeTarget(items);
@@ -17479,14 +17684,14 @@ class SurchargeFeature {
    if (!result.ok) return {...result,projects,aggregate:orig};
    if (!result.triggered) return invalid('未能确定加价金额，请检查规则');
    if (kind.temporary) result.applications.forEach(a => {a.temporary=true});
-   if (!manual) return {...result,base:orig.totalPrice};
-   // 手填的是原价，不把加价后的合计写回原价框，也不生成虚假的基础项目或单价记忆。
-   const field = this.el.inputs.totalPrice;
-   const base = Number(field.value);
-   const owner = this.app.fieldProvenance?.get?.('totalPrice');
-   if (!Number.isFinite(base) || base <= 0 || (owner?.value === field.value && ['combinedExpression','projectAggregate','giftMemory'].includes(owner.source))) {
-     return invalid('请填写加价前的原价，或补全项目单价与数量');
+   if (kind.percent && (!Number.isSafeInteger(Math.round(result.aggregate.totalPrice * 1000))
+     || result.projects.some(p => !Number.isFinite(p.subtotal)))) {
+     return invalid('百分比加价后的金额超出可计算范围');
    }
+   if (!manual) return {...result,base:orig.totalPrice,baseProjects:projects};
+   // 手填的是原价，不把加价后的合计写回原价框，也不生成虚假的基础项目或单价记忆。
+   const base = this.manualFeeBase();
+   if (base === null) return invalid('请填写加价前的原价，或补全项目单价与数量');
    let extra = 0;
    const applications = [];
    for (const item of result.applications) {
@@ -17501,6 +17706,29 @@ class SurchargeFeature {
    const totalPrice = ProjectSettlementEngine.roundThree(base + extra);
    if (!Number.isFinite(totalPrice) || totalPrice <= 0) return invalid('加价后金额超出可计算范围');
    return {...plain,triggered:true,manual:true,applications,base,aggregate:{...orig,totalPrice}};
+ }
+
+ manualFeeBase() {
+   const field = this.el.inputs.totalPrice;
+   const base = Number(field.value);
+   if (!Number.isFinite(base) || base <= 0 || this.app.fieldProvenance?.isOwnedBy?.('totalPrice',
+       ['combinedExpression','projectAggregate','giftMemory'], field.value)) return null;
+   return base;
+ }
+
+ // 手输整笔原价没有各项单价。整笔只乘一次，绝不按项目个数或时长重复乘。
+ applyManualPercent(plain, items, percent, invalid) {
+   if (this._surchargeTargetKey !== 'all') {
+     return {...invalid('目前只有整笔原价，请补全各项单价或选全部项目'),needsTarget:true};
+   }
+   const base = this.manualFeeBase();
+   if (base === null) return invalid('请填写加价前的原价，或补全项目单价与数量');
+   const totalPrice = ProjectSettlementEngine.withPercent(base,percent);
+   if (!Number.isSafeInteger(Math.round(totalPrice*1000)) || totalPrice <= 0) return invalid('百分比加价后的金额超出可计算范围');
+   const application = {ruleId:'manual_percent',name:'加价',keyword:percent+'%',manualBase:base,
+     inputMode:this.autoPriceFeature.mode,projectIndex:-1,amount:ProjectSettlementEngine.roundThree(totalPrice-base),
+     target:items.length > 1 ? '全部项目' : items[0]?.serviceDisplay || '本单'};
+   return {...plain,triggered:true,manual:true,applications:[application],base,aggregate:{...plain.aggregate,totalPrice}};
  }
 
  renderFeePanel(result) {
@@ -17559,12 +17787,17 @@ class SurchargeFeature {
    }
    else {
      const detail = result.applications.map(a => {
+       if (a.ruleId === 'manual_percent') {
+         const original = result.manual ? result.base : result.baseProjects?.[a.projectIndex]?.subtotal;
+         const adjusted = result.manual ? result.aggregate.totalPrice : result.projects[a.projectIndex].subtotal;
+         return a.target + '　' + fmt(original) + ' × ' + fmt(100 + kind.percent) + '% ＝ ' + fmt(adjusted) + ' 元';
+       }
        const count = a.quantity ?? result.projects[a.projectIndex]?.billingQuantity;
        const unit = a.settleType === 'hour' ? '小时' : '局';
        return a.target + '　' + (a.assumed ? '默认 ' : '') + (count ? fmt(count) : '1') + unit + ' × ' + fmt(a.unitPrice) + ' 元';
      }).join('，');
      const total = result.aggregate.totalPrice;
-     const base = result.manual ? result.base : result.projects.reduce((sum,p) => sum + ProjectSettlementEngine.roundThree(p.baseUnitPrice * ProjectSettlementEngine.parseQuantity(p.quantityRaw,p.quantityMode).calculationQuantity),0);
+     const base = result.manual || result.baseProjects ? result.base : result.projects.reduce((sum,p) => sum + ProjectSettlementEngine.roundThree(p.baseUnitPrice * ProjectSettlementEngine.parseQuantity(p.quantityRaw,p.quantityMode).calculationQuantity),0);
      const people = String(this.el.inputs.peiPei?.value || '').trim().split(/[\s,，、]+/).filter(Boolean).length;
      // 人数只影响说明。单独更新前缀，保留金额、范围按钮和草稿缓存。
      const prefixText = people > 1 ? '每人折前' : '折前';
@@ -17601,10 +17834,20 @@ class SurchargeFeature {
  // 输出模版备注区文案：备注原样输出 + 加价输入内容（数字→“加价X”，关键词→规则名称替换）
  // 8.3.19：备注不再做关键词→规则名替换、不再参与加价，加价文案只来自加价输入框
  buildNoteDisplayBase() {
- const noteRaw = String(this.el.inputs?.note?.value ?? '').trim();
+ const noteRaw = this.manualNote().trim();
+ if (this.app.currentMode === 2) return this.cardNoteText(OrderEngine.parseCardFee(this.el.inputs.surcharge?.value), noteRaw);
  const surchargeRaw = Number(this.app.currentMode) === 1 ? String(this.el.inputs?.surcharge?.value ?? '').trim() : '';
  if (!noteRaw && !surchargeRaw) return '';
  const kind = this.feeKind();
+ if (kind.percent && !this.savedFee) {
+   const i = this._surchargeTargetKey === 'all' ? -1 : Number(this._surchargeTargetKey.slice(1));
+   const projects = this.feeScopes().items;
+   const target = projects[i];
+   const name = target?.serviceDisplay || target?.serviceRaw;
+   const repeated = name && projects.filter(p => (p.serviceDisplay || p.serviceRaw) === name).length > 1;
+   const scope = name ? (repeated ? '第' + (i+1) + '项' : '') + name : '';
+   return [noteRaw,scope + '加价' + kind.percent + '%'].filter(Boolean).join(' ');
+ }
  const temp = kind.temporary && kind.enabled && !this.savedFee;
  const surchargeDisplay = !surchargeRaw ? '' : this.savedFee?.raw === surchargeRaw && this.savedFee.label ? this.savedFee.label : temp ? surchargeRaw + ' 加价' + kind.value
    : this.savedFee?.applications?.[0]?.temporary ? surchargeRaw + ' 加价' + this.savedFee.applications[0].unitPrice
@@ -17614,6 +17857,10 @@ class SurchargeFeature {
 
  refreshOrderPreview() {
  if (!this.autoPriceFeature?.syncUI) return false;
+ if (this.app.currentMode === 2) {
+   this.syncCardNote();
+   return this.app.orderFlow.syncGenerationReadiness();
+ }
  this.autoPriceFeature.invalidateDraftSnapshot?.('surcharge-or-note-changed');
  this.autoPriceFeature.syncUI();
  this.app.orderFlow?.syncGenerationReadiness?.();
@@ -19432,6 +19679,7 @@ class PriceMemoryFeature extends FeatureBase {
 
  getClearButtonDisplay(targetId, input = this.el.inputs?.[targetId]) {
  if (!input) return 'none';
+ if (targetId === 'note' && this.surchargeFeature?.cardNoteTag && !this.surchargeFeature.manualNote()) return 'none';
  if (!this.isFieldLocked(targetId) || (targetId === 'boss' && this.app.historyFeature?.editSession)) return input.value ? 'flex' : 'none';
  const lockedValue = this.getLockedValue(targetId);
  return input.value !== lockedValue ? 'flex' : 'none';
@@ -19686,6 +19934,7 @@ class PriceMemoryFeature extends FeatureBase {
  }
 
  switchMode(mode) {
+ if (mode !== this.currentMode) this.app.surchargeFeature?.leaveFeeMode();
  this.currentMode = mode;
  if (this.app.historyFeature?.editSession) this.app.historyFeature.syncEditState();
  this.serviceSuggestionFeature.clearSoftTypeSuggestion({ keepValue: false });
@@ -19707,6 +19956,7 @@ class PriceMemoryFeature extends FeatureBase {
  this.autoPriceFeature?.handleOrderModeChanged?.(mode);
 
  if (this.el.inputs.totalPrice.value) this.orderFlow.calculate();
+ else this.orderFlow.syncGenerationReadiness();
  }
 
  updateModeIndicator() {
@@ -19749,6 +19999,7 @@ class PriceMemoryFeature extends FeatureBase {
 
  updateDiscountModeHint() {
  try {
+ this.app.surchargeFeature?.updateFeeMode();
  const discountInput = this.el.inputs?.discount;
  if (!discountInput) return;
 
@@ -20725,8 +20976,8 @@ class OrderDraftSnapshotCoordinator {
 
  renderStatus(snapshot) {
  if (!snapshot) return false;
- const hidden = snapshot.currentMode !== 1;
- this.feature.surchargeFeature?.renderStatus?.(hidden ? { ok: true, triggered: false, applications: [], errors: [] } : snapshot.pricedAggregate?.surchargeResolution);
+ // 礼物卡费在最终分成后显示，报价阶段不能用空的加价结果覆盖。
+ if (snapshot.currentMode === 1) this.feature.surchargeFeature?.renderStatus?.(snapshot.pricedAggregate?.surchargeResolution);
  snapshot.rendered = true;
  return true;
  }
@@ -21557,7 +21808,8 @@ class AutoPriceFeature extends FeatureBase {
  this.acc = aggregate.totalPrice;
  if (snapshot.hasTotal) this.setTotalValue(ProjectSettlementEngine.formatNumber(snapshot.pricedAggregate.totalPrice));
  if (aggregate.projects.length && !draft?.ok && !snapshot.dashWarning) {
- this.setNote(snapshot.committedPriceBreakdown);
+ const percent = snapshot.pricedAggregate.surchargeResolution?.applications?.some(a => a.ruleId === 'manual_percent');
+ this.setNote(percent ? snapshot.pricedPriceBreakdown : snapshot.committedPriceBreakdown);
  this.setDurationNote(snapshot.committedDurationBreakdown);
  } else if (snapshot.dashWarning) {
  this.setNote('⚠ 时长格式含"-"号无法识别，请检查输入');
@@ -22084,7 +22336,7 @@ renderHistoryPagination() {
  discountOverlay: overlay !== undefined && overlay !== null && overlay !== 1 ? overlay : '',
  paiDan: order?.paiDan ?? '', peiPei: order?.peiPei ?? '', boss: order?.boss ?? '',
  type: structured ? '' : (order?.type ?? ''), duration: structured ? '' : (order?.duration ?? ''), note: OrderEngine.getHistoryRawNote(order),
- surcharge: OrderEngine.getHistoryRawSurcharge(order)
+ surcharge: Number(order?.mode) === 2 ? (order.cardFee ?? '') : OrderEngine.getHistoryRawSurcharge(order)
  };
  ['totalPrice', 'discount', 'discountOverlay', 'paiDan', 'peiPei'].forEach(key => this.setInputValue(key, values[key], { source: 'history' }));
  if (this.editSession || this.lockedBoss === null) this.setInputValue('boss', values.boss, { source: 'history' });
@@ -22094,7 +22346,7 @@ renderHistoryPagination() {
  }
 
  populateOrderForm(order, options = {}) {
- this.app.surchargeFeature.resetFeeState();
+ this.app.surchargeFeature.resetFeeState({clearOrder:true});
  const mode = Number(order?.mode) === 2 ? 2 : 1;
  const projects = mode === 1 ? this.store.normalizeProjectList(order?.projects) : [];
  const structured = projects.length > 0;

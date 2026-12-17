@@ -32,7 +32,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const HTML = path.join(ROOT, 'index.html');
+const HTML = path.resolve(process.argv[2] || path.join(ROOT, 'index.html'));
 
 let fail = 0;
 const ck = (name, cond, extra) => {
@@ -258,6 +258,44 @@ const MEASURE = (ids) => ids.map(id => {
       ck(`${W}px：${r.id} 两行提示没有横向溢出`, r.hint.scrollW <= r.hint.boxW + 1,
         `文字 ${r.hint.scrollW}px / 框 ${r.hint.boxW}px`);
     });
+    // 直接量文字占据的行盒，避免只统计 span 数量漏掉一个 span 折成多行的情况。
+    // Range 的矩形按字体字形框计算（新版本 Chromium 会超出 line-height），
+    // 因此只用它判断是否折行；位置与宽度以 span 自身的行盒为准。
+    for (const [mode, value] of [['加价', '50%'], ['扣卡费', '15']]) {
+      if (mode === '扣卡费') await page.click('#mode2Btn');
+      const input = page.locator('#surcharge');
+      const hint = page.locator('.field-surcharge .discount-inline-hint');
+      const expected = await hint.innerText();
+      ck(W + 'px：' + mode + ' 提示与模式一致', mode === '加价'
+        ? /数字/.test(expected) && /百分比/.test(expected) && /关键词/.test(expected)
+        : /每人/.test(expected) && /金额/.test(expected));
+      for (const size of [0, 11, 14, 16]) {
+        const ok = await hint.evaluate((h, px) => {
+          const input = document.querySelector('#surcharge').getBoundingClientRect();
+          if (px) h.style.fontSize = px + 'px';
+          const spans = Array.from(h.children);
+          const valid = spans.length === 2 && spans.every(span => {
+            const range = document.createRange();
+            range.selectNodeContents(span);
+            const rects = range.getClientRects();
+            const box = span.getBoundingClientRect();
+            return rects.length === 1 && box.width > 0 && box.width <= input.width &&
+              Math.abs(box.left + box.right - input.left - input.right) <= 2 &&
+              box.top >= input.top - 0.5 && box.bottom <= input.bottom + 0.5;
+          });
+          h.style.removeProperty('font-size');
+          return valid;
+        }, size);
+        ck(W + 'px：' + mode + ' 字号 ' + (size || '默认') + ' 两行居中且未越界', ok);
+      }
+      await input.fill(value);
+      ck(W + 'px：' + mode + ' 输入后隐藏提示', await hint.isHidden());
+      await page.evaluate(() => window.orderCalculator.clearAll());
+      await page.waitForTimeout(300);
+      ck(W + 'px：' + mode + ' 清空本单后只恢复静态提示',
+        await input.inputValue() === '' && await hint.isVisible() && await hint.innerText() === expected &&
+        await page.locator('#feePanel').isHidden() && await page.locator('#surchargeStatus').textContent() === '');
+    }
     await page.close();
   }
 

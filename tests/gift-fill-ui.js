@@ -218,7 +218,7 @@ try {
   notes.push('未安装 playwright-core，跳过渲染验证（余下断言不执行）');
 }
 
-const BROWSERS = ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome'];
+const BROWSERS = [process.env.CHROME_PATH, '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome'].filter(Boolean);
 
 (async () => {
   if (chromium) {

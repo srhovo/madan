@@ -164,6 +164,27 @@ class ProjectSettlementEngine {
  return this.formatDuration(totalMinutes);
  }
 
+ // 百分比只认完整的正数和一个百分号。保留千分位，与项目小计精度一致。
+ /** @param {unknown} value @returns {number | null} */
+ static parsePercent(value) {
+ const match = /^(\d+(?:\.\d{1,3})?|\.\d{1,3})\s*%$/.exec(String(value ?? '').normalize('NFKC').trim());
+ const rate = match ? Number(match[1]) : 0;
+ return rate > 0 && Number.isSafeInteger(Math.round(rate * 1000)) ? rate : null;
+ }
+
+ /** @param {number} base @param {number} rate @returns {number} */
+ static withPercent(base, rate) {
+ // 原小计和百分数各有三位小数。整数域乘除避免 2.135 × 150% 的半厘被舍掉。
+ const units = Math.round(base * 1000);
+ const factor = 100000 + Math.round(rate * 1000);
+ if (!Number.isSafeInteger(units) || !Number.isSafeInteger(factor)) return NaN;
+ const product = units * factor;
+ if (Number.isSafeInteger(product)) return Math.round(product / 100000) / 1000;
+ // 极大金额才走精确乘法，超出安全范围的结果由本单校验拦截。
+ const rounded = (BigInt(units) * BigInt(factor) + BigInt(50000)) / BigInt(100000);
+ return Number(rounded) / 1000;
+ }
+
  /** @param {ProjectInput} raw @param {number} index @returns {ProjectResult} */
  static createProject(raw = {}, index = 0) {
  const quantityMode = this.normalizeMode(raw.quantityMode);
@@ -176,8 +197,10 @@ class ProjectSettlementEngine {
  if (baseUnitPrice === null) return { ok: false, error: '单价必须大于0', project: null };
  const surchargeSeen = new Set();
  const surcharges = (Array.isArray(raw.surcharges) ? raw.surcharges : []).map((item, surchargeIndex) => {
- const unitPrice = PriceRuleEngine.normalizePositivePrice(item?.unitPrice);
  const ruleId = String(item?.ruleId || `history_surcharge_${surchargeIndex}`);
+ const rate = ruleId === 'manual_percent' ? this.parsePercent(item?.keyword) : null;
+ const unitPrice = rate === null ? PriceRuleEngine.normalizePositivePrice(item?.unitPrice)
+ : this.roundThree(this.withPercent(baseUnitPrice, rate) - baseUnitPrice);
  if (unitPrice === null || surchargeSeen.has(ruleId)) return null;
  surchargeSeen.add(ruleId);
  return {
@@ -195,7 +218,13 @@ class ProjectSettlementEngine {
  const calculationQuantity = Number.isFinite(Number(quantity.calculationQuantity))
  ? Number(quantity.calculationQuantity)
  : Number(quantity.billingQuantity);
- const subtotal = this.roundThree(effectiveUnitPrice * calculationQuantity);
+ // 百分比以项目原小计为基数。先把加成折成三位单价再乘时长会放大舍入误差。
+ // 旧单、导入和实时计算共用该路径，绝不对已经加过价的 subtotal 再乘一次。
+ const fee = surcharges.length === 1 ? surcharges[0] : null;
+ const percent = fee?.ruleId === 'manual_percent' ? this.parsePercent(fee.keyword) : null;
+ const subtotal = percent === null
+ ? this.roundThree(effectiveUnitPrice * calculationQuantity)
+ : this.withPercent(this.roundThree(baseUnitPrice * calculationQuantity), percent);
  return {
  ok: true,
  error: '',
