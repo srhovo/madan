@@ -10,7 +10,7 @@
 #   bash tests/run-all.sh --require-package # 当前版本没有对应 zip 即判失败（CI/发版用）
 #   bash tests/run-all.sh --release-flow   # 发版流程中调用：允许「zip 刚生成尚未 git add」
 #
-# 可用 --only 值: engine | chunk | inline | rootsync | settlement | preview | percentcard | arch | chain | dom | combo | fullchain | nameindex | namereview | types | workload | workloadimport | duration | nickname | namepure | priceindex | mutate | giftcombo | package | otaguard | version | alias | aliasui | historyrefill | hints | giftqty | hintlayout | giftfill | giftfillui | multilibrary | metalayout | ruleid | seasonpair | reg854 | amountprop | xss | uiadapt | dashboard | anchors
+# 可用 --only 值: engine | chunk | inline | rootsync | settlement | preview | percentcard | wechat | arch | chain | dom | combo | fullchain | nameindex | namereview | types | workload | workloadimport | duration | nickname | namepure | priceindex | mutate | giftcombo | package | otaguard | version | alias | aliasui | historyrefill | hints | giftqty | hintlayout | giftfill | giftfillui | multilibrary | metalayout | ruleid | seasonpair | reg854 | amountprop | xss | uiadapt | dashboard | anchors
 #
 # 退出码: 0 全通过 / 1 有套件失败
 set -u
@@ -129,6 +129,13 @@ if ! should_skip percentcard; then
   rc=$?
   echo "$out" | tail -15
   run_suite percentcard "百分比加价与礼物卡费" $rc "$(echo "$out" | tail -1)"
+fi
+
+if ! should_skip wechat; then
+  out=$(node tests/wechat-jump.cjs "$HTML" 2>&1)
+  rc=$?
+  echo "$out" | tail -15
+  run_suite wechat "微信跳转与复制重试" $rc "$(echo "$out" | tail -1)"
 fi
 
 # ── 3. 架构边界快照（A3 遗留防线）─────────────────────────────────

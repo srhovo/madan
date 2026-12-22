@@ -4,7 +4,7 @@
  <!-- 主要结构：顶部说明区 / 输入与提取区 / 订单结果区 / 历史记录区 / 老板与单价记忆库 / 数据备份迁移 -->
  <meta charset="UTF-8">
  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
- <title>码单器8.4.56</title>
+ <title>码单器8.4.57</title>
  <style>
  :root {
  /* 颜色变量 */
@@ -4119,6 +4119,37 @@ html body #typeSuggestList[data-suggestion-owner="surcharge"] {display:none!impo
 #feeScope [data-fee-key].key-focus {outline:2px solid #0c8a9e;outline-offset:1px}
 #pmSurchargeManager .fee-rule-tip {color:#47647c;font-size:13px;line-height:1.55;margin:0 0 10px}
 
+/* 微信跳转设置。主操作仍使用原按钮的尺寸和布局。 */
+#calculateBtn,#floatingCalculateBtn{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#wechatSettings{border:0;background:none;padding:3px;color:#325e90;text-decoration:underline;text-underline-offset:3px;font:inherit;cursor:pointer}
+body.modal-open:has(#wechatModal.active){height:auto}
+#wechatModal{background:rgba(14,33,57,.47);padding:12px 12px calc(12px + env(safe-area-inset-bottom));color:#1b3855;overscroll-behavior:contain}
+#wechatModal [hidden]{display:none!important}
+#wechatModal .app-modal__panel{background:#fff;border-radius:22px;width:min(100%,420px);max-height:94%;max-height:min(94%,90dvh);overflow:auto;overscroll-behavior:contain;padding:12px 18px 8px;box-shadow:0 14px 50px #142a4430;text-align:left;font-size:14px;line-height:1.55}
+#wechatModal header{background:none;padding:0;color:inherit;display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+#wechatModal h3{margin:0;color:inherit;font-size:19px;font-weight:700}
+#wechatModal button{font:inherit;border:0;color:#2c527c;background:#edf3fb;min-height:44px;border-radius:12px;cursor:pointer;font-weight:600;padding:9px 8px}
+#wechatModal header button{background:none;width:44px;font-weight:400;font-size:26px;line-height:1;margin-right:-9px}
+#wechatModes{margin:0;padding:0;min-width:0;border:0}
+#wechatModes legend,#wechatModal small,#wechatStatus,#wechatHelp p{font-size:13px;line-height:1.5;color:#546b81;font-weight:400}
+#wechatModes legend{padding:0;margin-bottom:3px}
+#wechatModes label{display:flex;align-items:center;gap:12px;cursor:pointer;padding:11px 12px;border:1px solid #e2e9f1;border-radius:13px;margin:7px 0 0;font-size:15px;font-weight:600}
+#wechatModes label.selected{background:#eef6ff;border-color:#82a6cf}
+#wechatModes input{appearance:auto;accent-color:#305d90;flex:none;width:18px;height:18px;margin:0;padding:0;min-height:0}
+#wechatModal small{display:block;margin-top:2px;overflow-wrap:anywhere}
+#wechatStatus{margin:10px 1px 0}
+#wechatStatus:empty{display:none}
+#wechatModal .wx-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}
+#wechatModal .wx-actions button.wide,#wechatRecopy{grid-column:1/-1}
+#wechatModal #wechatRecopy{background:#edf7f4;color:#236459}
+#wechatModal #wechatOnce{background:#315b89;color:white}
+#wechatModal #wechatOnce small{color:#f1f6ff}
+#wechatModal button:active{filter:brightness(.94)}
+#wechatHelp{margin-top:6px}
+#wechatHelp summary{cursor:pointer;color:#3c6188;font-size:13px;padding:12px 0}
+#wechatHelp p{margin:0 0 9px}
+@media(max-width:600px){#wechatModal{align-items:flex-end}}
+@media(max-width:350px){#wechatModal .app-modal__panel{padding-inline:13px}}
 </style>
  
     
@@ -4211,6 +4242,7 @@ html body #typeSuggestList[data-suggestion-owner="surcharge"] {display:none!impo
  <li><strong>多陪一：</strong>陪陪名字用空格、逗号、顿号分开；总价按人数算，到手金额按人均显示。</li>
  <li><strong>加价与卡费：</strong>单子码单的加价框可填金额、百分比（如 50%）或关键词；礼物码单该框变为扣卡费，按每人到手扣除并自动写入备注。</li>
  <li><strong>名字提取：</strong>粘贴聊天记录自动认名字，先确认再应用，认错了能改、改过的名字下次会记住。</li>
+ <li><button type="button" id="wechatSettings">微信跳转设置</button> <span id="wechatHint">长按主操作按钮可切换跳转方式，跳错微信也能再复制上单。</span></li>
  <li><strong>本地保存：</strong>数据只存在这台设备上；清理浏览器数据或换设备可能丢失，换设备前先做「数据备份」。</li>
  </ul>
 
@@ -4570,6 +4602,31 @@ html body #typeSuggestList[data-suggestion-owner="surcharge"] {display:none!impo
  <button class="floating-more-btn app-btn app-btn--secondary" id="floatingMoreBtn" type="button" aria-controls="orderDetails" aria-label="查看订单详情" title="查看订单详情"><span><small>总价</small><b id="dockTotal">—</b></span><span><small>每人到手</small><b id="dockEach">—</b></span></button>
  </div>
 
+ <div id="wechatModal" class="app-modal" aria-labelledby="wechatTitle">
+ <div class="app-modal__panel">
+   <header><h3 id="wechatTitle">微信跳转</h3>
+     <button type="button" data-modal-close="wechatModal" aria-label="关闭微信跳转设置">×</button>
+   </header>
+   <fieldset id="wechatModes">
+     <legend>复制成功后 · 仅在本机生效</legend>
+     <label><input type="radio" name="wechatMode" value="system"><span>跟随系统<small>按手机当前设置打开微信</small></span></label>
+     <label id="wechatChooserRow"><input type="radio" name="wechatMode" value="choose"><span>每次选择<small>请求系统弹窗，分身由手机决定</small></span></label>
+     <label><input type="radio" name="wechatMode" value="stay"><span>仅复制<small>保存并复制，手动切换微信</small></span></label>
+   </fieldset>
+   <p id="wechatStatus" role="status"></p>
+   <div class="wx-actions">
+     <button type="button" id="wechatOnce"><span></span><small></small></button>
+     <button type="button" id="wechatReopen"><span></span><small>不复制，不记单</small></button>
+     <button type="button" id="wechatRecopy">再复制上单<small></small></button>
+   </div>
+   <details id="wechatHelp"><summary>跳错了微信，怎么换？</summary>
+     <p>订单已复制时，直接切换到另一个微信粘贴即可，无需再保存。</p>
+     <p>想改默认微信，可在手机设置中搜索「应用分身」「默认打开」或「双开应用」。不同手机的入口和可选项有所不同。</p>
+     <p>选「跟随系统」可恢复码单器默认行为，无法清除手机记住的选择。</p>
+   </details>
+ </div>
+ </div>
+
  <div class="tutorial-video-modal app-modal" id="tutorialVideoModal">
  <div class="tutorial-video-content app-modal__panel">
  <button class="modal-exit-btn" type="button" data-modal-close="tutorialVideoModal" aria-label="退出视频教程弹窗">×</button>
@@ -4744,7 +4801,7 @@ html body #typeSuggestList[data-suggestion-owner="surcharge"] {display:none!impo
 
 
  <script>
-const APP_VERSION = '8.4.56';
+const APP_VERSION = '8.4.57';
 // Release note: 8.3.52 修复「导入下次见club后，切到默认价格表等其它库时，下次见价格表整体消失」——赛季配对不再因当前库是第三方而整对隐藏，并按折叠态/展开态各自给出展开与收起入口。
 // Release note: 8.3.51 修复「已在查价范围内的项目被重复保存 / 跨库复制」——现在只保存真正的新项目；顺带修掉 6 处元素路径写错导致「单项目 + 手输单价」保存链路失效的问题。
 //   ①【新增·赛季切换】有些团同一个项目有两套价（赛季初 / 常驻）。做法是**两个各自独立的价格库**，
@@ -12465,8 +12522,208 @@ class EventDelegationFeature extends FeatureBase {
    if (node && node.textContent !== text) node.textContent = text;
  }
 
+ // 只管理订单复制的去向，不接管联系方式、金额计算或历史入账。
+ class WechatJumpFeature {
+   constructor(flow) {
+     this.flow = flow;
+     this.app = flow.app;
+     this.modal = document.getElementById('wechatModal');
+     this.preference = storage.getPersistent('wechatOpenMode', 'system');
+     this.generation = 0;
+   }
+   get embedded() { return /micromessenger/i.test(navigator.userAgent || ''); }
+   get chooser() {
+     try {
+       const cap = window.Capacitor;
+       if (this.embedded || !cap?.isNativePlatform?.() || cap.getPlatform?.() !== 'android'
+           || !cap.isPluginAvailable?.('WechatChooser')) return null;
+       const plugin = cap.Plugins?.WechatChooser;
+       return typeof plugin?.choose === 'function' ? plugin : null;
+     } catch { return null; }
+   }
+   get mode() {
+     if (this.embedded || this.preference === 'stay') return 'stay';
+     // 换壳或降级后不擅自打开另一份微信。
+     if (this.preference === 'choose') return this.chooser ? 'choose' : 'stay';
+     return 'system';
+   }
+   get buttons() { return [this.app.el?.calculateBtn, this.app.el?.floatingCalculateBtn].filter(Boolean); }
+   syncButtons() {
+     const retry = !!this.flow.retryCopy;
+     const label = retry ? '重试复制' : {system:'复制并跳转',choose:'复制并选择',stay:'保存并复制'}[this.mode];
+     for (const button of this.buttons) {
+       button.classList.toggle('is-retry', retry);
+       if (button.lastChild?.nodeType === Node.TEXT_NODE) button.lastChild.nodeValue = label;
+       button.title = '长按设置微信跳转';
+       button.setAttribute('aria-describedby', 'wechatHint');
+     }
+   }
+   forget() {
+     this.generation++;
+     this.last = null;
+     this.flow.setCopyRetry();
+     if (this.modal.classList.contains('active')) this.render();
+   }
+   remember(text) {
+     this.last = { text, history: this.app.history, total: document.getElementById('dockTotal')?.textContent };
+   }
+   get savedCopy() {
+     return this.last && this.last.history === this.app.history ? this.last : null;
+   }
+   async recopy() {
+     const saved = this.savedCopy;
+     if (!saved || this.flow.copyInProgress) return;
+     this.flow.copyInProgress = true;
+     try {
+       const ok = await this.flow.copyToClipboard(saved.text);
+       this.app.showMessage(ok ? 'success' : 'error', ok ? '已复制上单，未重复记单' : '复制失败，请重新复制上单');
+     } catch { this.app.showError('复制失败，请重新复制上单'); }
+     finally { this.flow.copyInProgress = false; }
+   }
+   async launch(mode) {
+     if (this.embedded || mode === 'stay') return;
+     if (mode === 'system') return this.flow.openWechatAfterCopy();
+     try {
+       const plugin = this.chooser;
+       if (!plugin) throw new Error('chooser unavailable');
+       // 原生端固定目标，不传订单、微信号或任意链接。
+       await plugin.choose();
+     } catch { this.app.showInfo('未能打开选择器，请手动切换微信，无需重新保存'); }
+   }
+   render() {
+     const el = id => document.getElementById(id);
+     const mode = this.mode, canChoose = !!this.chooser;
+     el('wechatModes').hidden = this.embedded;
+     el('wechatChooserRow').hidden = !canChoose;
+     for (const radio of this.modal.querySelectorAll('input[name="wechatMode"]')) {
+       radio.checked = radio.value === mode;
+       radio.parentElement.classList.toggle('selected', radio.checked);
+     }
+     el('wechatStatus').textContent = this.embedded ? '已在微信内，保存后仅复制。'
+       : !canChoose && this.preference === 'choose' ? '当前无法调起选择器，已临时改为仅复制。'
+       : !canChoose ? '当前版本由手机决定是否弹出微信选择页。' : '';
+     const saved = this.savedCopy;
+     const recopy = el('wechatRecopy'), once = el('wechatOnce'), reopen = el('wechatReopen');
+     recopy.hidden = !saved;
+     recopy.querySelector('small').textContent = saved ? '总价 ' + saved.total + ' 元 · 不重复记单' : '';
+     reopen.hidden = this.embedded;
+     reopen.querySelector('span').textContent = canChoose ? '重新选择微信' : '仅打开微信';
+     // 本单刚复制过，优先给出不入账的动作，主按钮仍允许有意提交相同新单。
+     once.hidden = this.embedded || !!(saved && !this.flow.retryCopy && saved.text === this.app.el.orderOutput.textContent);
+     once.querySelector('span').textContent = this.flow.retryCopy ? '仅重试复制' : mode === 'stay' ? '本次复制并跳转' : '本次仅复制';
+     once.querySelector('small').textContent = this.flow.retryCopy ? '不跳转，不记单' : '保存本单';
+     reopen.classList.toggle('wide', once.hidden);
+     el('wechatHelp').hidden = this.embedded;
+   }
+   open() {
+     if (this.flow.copyInProgress || this.modal.classList.contains('active')) return;
+     this.render();
+     this.modal.querySelector('details').open = false;
+     this.modal.querySelector('.app-modal__panel').scrollTop = 0;
+     this.app.openModal(this.modal);
+   }
+   close() {
+     if (!this.modal.classList.contains('active')) return;
+     this.app.closeModal(this.modal);
+     this.modal.querySelector('#wechatRecopy small').textContent = '';
+   }
+   bind(scope) {
+     this.syncButtons();
+     scope.on(window, 'storage', e => {
+       if (e.key !== null && e.key !== storage.prefix + 'wechatOpenMode') return;
+       this.preference = storage.getPersistent('wechatOpenMode', 'system');
+       this.syncButtons();
+       if (this.modal.classList.contains('active')) this.render();
+     });
+     scope.on(document.getElementById('wechatSettings'), 'click', () => this.open());
+     scope.on(this.modal, 'change', e => {
+       if (!e.target.matches('input[name="wechatMode"]')) return;
+       const value = e.target.value;
+       if (value === 'choose' && !this.chooser) return this.render();
+       const ok = storage.setPersistent('wechatOpenMode', value);
+       if (ok) this.preference = value;
+       this.syncButtons();
+       this.render();
+       if (!ok) document.getElementById('wechatStatus').textContent = '设置未保存，请检查本机存储。';
+     });
+     scope.on(this.modal, 'click', e => {
+       const button = e.target.closest('button');
+       if (!button || button.hidden || !this.modal.classList.contains('active')) return;
+       switch (button.id) {
+         case 'wechatOnce':
+           this.close();
+           this.flow.generateAndCopyOrder(this.mode === 'stay' && !this.flow.retryCopy ? 'system' : 'stay');
+           break;
+         case 'wechatReopen':
+           this.close();
+           this.launch(this.chooser ? 'choose' : 'system');
+           break;
+         case 'wechatRecopy':
+           this.close();
+           this.recopy();
+           break;
+       }
+     });
+     this.bindHold(scope);
+   }
+   cancelHold() {
+     if (!this.hold) return;
+     clearTimeout(this.hold.timer);
+     this.hold = null;
+     this.blockClick = true;
+   }
+   bindHold(scope) {
+     // 按住后弹层可能覆盖手指落点。只吞掉这一手势产生的点击，下次按下立即恢复。
+     const down = event => {
+       if (this.hold || event.isPrimary === false || event.touches?.length > 1) return this.cancelHold();
+       this.blockClick = false;
+       const trigger = event.target.closest?.('#calculateBtn,#floatingCalculateBtn');
+       if (event.button > 0 || !trigger) return;
+       const p = event.touches?.[0] || event;
+       this.hold = { x:p.clientX, y:p.clientY, timer:setTimeout(() => {
+         this.cancelHold();
+         trigger.focus({preventScroll:true});
+         this.open();
+       }, 500) };
+     };
+     const move = event => {
+       const p = event.touches?.[0] || event;
+       if (this.hold && Math.hypot(p.clientX - this.hold.x, p.clientY - this.hold.y) > 10) this.cancelHold();
+     };
+     const up = event => {
+       if (this.hold) {
+         move(event.changedTouches?.[0] || event);
+         if (this.hold) { clearTimeout(this.hold.timer); this.hold = null; }
+       }
+       if (this.blockClick && event.type === 'touchend' && event.cancelable) event.preventDefault();
+     };
+     const cancel = () => this.cancelHold();
+     for (const button of this.buttons) {
+       scope.on(button, 'contextmenu', e => e.preventDefault());
+       scope.on(button, 'click', () => {
+         if (!this.modal.classList.contains('active')) this.flow.generateAndCopyOrder();
+       });
+     }
+     const pointer = !!window.PointerEvent;
+     scope.on(document, pointer ? 'pointerdown' : 'touchstart', down, true);
+     scope.on(document, pointer ? 'pointermove' : 'touchmove', move, true);
+     scope.on(document, pointer ? 'pointerup' : 'touchend', up, {capture:true,passive:false});
+     scope.on(document, pointer ? 'pointercancel' : 'touchcancel', cancel, true);
+     scope.on(document, 'scroll', cancel, true);
+     scope.on(window, 'blur', cancel);
+     scope.on(window, 'pagehide', cancel);
+     scope.on(document, 'visibilitychange', cancel);
+     scope.on(document, 'click', e => {
+       if (!this.blockClick || e.detail === 0 || !e.target.closest?.('#calculateBtn,#floatingCalculateBtn,#wechatModal')) return;
+       this.blockClick = false;
+       e.preventDefault();
+       e.stopImmediatePropagation();
+     }, true);
+   }
+ }
+
  class OrderFlowFeature {
- constructor(app) { this.app = app; }
+ constructor(app) { this.app = app; this.wechat = new WechatJumpFeature(this); }
 
  runCalculation({ persist = false, recordBoss = false, showSuccess = true } = {}) {
  const app = this.app;
@@ -12568,20 +12825,18 @@ class EventDelegationFeature extends FeatureBase {
      app.el.orderOutput.textContent, app.modeFlowFeature.getCurrentRatio('mode' + app.currentMode),
      Object.values(app.el.inputs).map(field => field?.value), app.history]);
  }
- setCopyRetry(identity = null) {
+ setCopyRetry(identity = null, destination = null) {
    this.retryCopy = identity;
-   for (const button of [this.app.el.calculateBtn, this.app.el.floatingCalculateBtn]) {
-     if (!button) continue;
-     button.classList.toggle('is-retry', !!identity);
-     if (button.lastChild?.nodeType === Node.TEXT_NODE) button.lastChild.nodeValue = identity ? '重试复制' : '复制并跳转';
-   }
+   this.retryDestination = identity ? destination : null;
+   this.wechat.syncButtons();
  }
- async generateAndCopyOrder() {
+ async generateAndCopyOrder(once = null) {
  const app = this.app;
  if (this.copyInProgress) return;
  this.copyInProgress = true;
  try {
  const retry = this.retryCopy && this.syncGenerationReadiness() && this.retryCopy === this.copyIdentity();
+ const destination = once ?? (retry ? this.retryDestination : null) ?? this.wechat.mode;
  if (!retry) {
    this.setCopyRetry();
    const calculated = this.commitOrder({ showSuccess: false });
@@ -12589,17 +12844,23 @@ class EventDelegationFeature extends FeatureBase {
    app.priceMemoryFeature.autoWritePriceMemory();
  }
  const identity = this.copyIdentity();
+ const generation = this.wechat.generation;
+ const text = app.el.orderOutput.textContent;
  let success;
- try { success = await this.copyToClipboard(app.el.orderOutput.textContent); }
+ try { success = await this.copyToClipboard(text); }
  catch { success = false; }
+ // 等待剪贴板期间若已清空、换单或修改草稿，不再替旧单跳转。
+ const unchanged = generation === this.wechat.generation && identity === this.copyIdentity();
  if (!success) {
-   const unchanged = identity === this.copyIdentity();
-   this.setCopyRetry(unchanged ? identity : null);
+   this.setCopyRetry(unchanged ? identity : null, destination);
    app.showMessage('error', unchanged ? '已保存，复制失败。可重试复制，不会重复记单' : '原单已保存，复制失败，请从历史核对');
    return;
  }
  this.setCopyRetry();
- this.openWechatAfterCopy();
+ if (!unchanged) return;
+ this.wechat.remember(text);
+ if (destination === 'stay') app.showSuccess('已保存并复制');
+ else await this.wechat.launch(destination);
  } catch (error) {
  app.handleError('orderFlow.generateOrder', error, '生成失败，请检查输入数据');
  } finally { this.copyInProgress = false; }
@@ -12610,10 +12871,8 @@ class EventDelegationFeature extends FeatureBase {
  const ua = String(navigator.userAgent || '').toLowerCase();
  const isWechat = /micromessenger/i.test(ua);
  if (isWechat) return; // 已在微信内，无需跳转
- // 极短延迟唤起：复制已成功，给浏览器一次渲染机会显示 toast，同时接近理论最快
- setTimeout(() => {
- try { window.location.href = WECHAT_OPEN_URL; } catch (error) { appLogSilent(error); }
- }, 50);
+ // 保留当前手势，不把延时跳转带进下一单。
+ window.location.href = WECHAT_OPEN_URL;
  } catch (error) {
  appLogSilent(error);
  }
@@ -18888,8 +19147,7 @@ class PriceMemoryFeature extends FeatureBase {
  });
  this.bindClick(this.el.confirmYes, () => this.app.resolveConfirm(true));
  this.bindClick(this.el.confirmNo, () => this.app.resolveConfirm(false));
- this.bindClick(this.el.calculateBtn, () => this.orderFlow.generateAndCopyOrder());
- this.bindClick(this.el.floatingCalculateBtn, () => this.orderFlow.generateAndCopyOrder());
+ this.orderFlow.wechat.bind(this._eventScope);
  this.bindClick(this.el.floatingMoreBtn, () => this.scrollToOrderDetails());
 
  this._eventScope.on(document, 'keydown', event => this.handleShortcut(event));
@@ -18916,6 +19174,7 @@ class PriceMemoryFeature extends FeatureBase {
  }
 
  unbindEvents() {
+ this.orderFlow.wechat.cancelHold();
  if (this._floatingInitTimer) window.clearTimeout(this._floatingInitTimer);
  if (this._barFrame) window.cancelAnimationFrame(this._barFrame);
  this._barFrame = 0;
@@ -18929,6 +19188,7 @@ class PriceMemoryFeature extends FeatureBase {
  handleShortcut(event) {
  // 【修复#24 拼音保护】组合输入期间不响应全局快捷键（避免 Escape 关闭正在输入的弹窗）
  if (event.isComposing || event.keyCode === 229) return;
+ if (this.orderFlow.wechat.modal.classList.contains('active') && event.key !== 'Escape') return;
  if (event.ctrlKey && event.key === 'Enter') {
  event.preventDefault();
  this.orderFlow.calculate();
@@ -19190,6 +19450,7 @@ class PriceMemoryFeature extends FeatureBase {
 
  clearAll() {
  try {
+ this.orderFlow.wechat.forget();
  // 两个清空按钮共用这条路径。在自动报价和历史恢复前先关掉上一单的加价预览。
  this.app.surchargeFeature.resetFeeState({clearOrder:true});
  Object.keys(this.el.inputs || {}).forEach(key => {
@@ -22091,7 +22352,10 @@ class HistoryFeature extends FeatureBase {
  get modeRatios() { return this.app.modeRatios; }
  get lockedBoss() { return this.app.lockedBoss; }
  get history() { return this.app.history; }
- set history(value) { this.app.history = value; }
+ set history(value) {
+   if (this.app.history !== value) this.orderFlow.wechat.forget();
+   this.app.history = value;
+ }
  get editingHistoryIndex() { return this._editingHistoryIndex; }
  set editingHistoryIndex(value) { this._editingHistoryIndex = Number.isInteger(value) ? value : -1; }
 
@@ -22179,7 +22443,7 @@ prepare: items => items.slice(0, this._historyRenderLimit),
 
  // 仅本次编辑使用原单比例。已删档位也可用当时的数值，不反写比例库。
  startEditing(order, index) {
-   this.orderFlow.setCopyRetry();
+   this.orderFlow.wechat.forget();
    // 结构化旧单在读取时可能套了默认比例，核对原始记录，避免把兜底值当成原比例。
    const source = this.store.storage.get(this.store.key, null);
    const stored = Array.isArray(source) ? source.filter(row => row && typeof row === 'object' && !Array.isArray(row))[index] : null;
@@ -22374,7 +22638,7 @@ renderHistoryPagination() {
  try {
  const order = this.store.get(this.history, index);
  if (!order) return false;
- this.orderFlow.setCopyRetry();
+ this.orderFlow.wechat.forget();
  this.resetEditing();
  if (this.lockedBoss !== null) this.setInputValue('boss', this.lockedBoss, { source: 'locked' });
  this.populateOrderForm(order, { recalculate: true });
@@ -23275,6 +23539,7 @@ this.lazyFeatures = {
 
  registerAppModals() {
  window.appDialogManager.register([
+ { el: this.orderFlow.wechat.modal, close: () => this.orderFlow.wechat.close() },
  { el: this.el.customRatioModal, close: () => this.ratioFeature.closeCustomRatioModal() },
  { el: this.el.extractModal, close: () => this.extractionFeature.closeExtractModal() },
   { el: this.el.tutorialVideoModal, close: () => this.appInteractionFeature.closeTutorialVideo() },

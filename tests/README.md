@@ -1,5 +1,11 @@
 # 码单器测试脚本
 
+## 微信跳转专项
+
+运行 `bash tests/run-all.sh --only=wechat` 验证本机偏好、保存、重试、历史失效、超额卡费以及原生能力降级。该套件在快速和全量流程中运行，模拟剪贴板和外部微信。
+
+另在有 playwright-core 和 Chromium 的环境运行 `CHROME_PATH=/path/to/chromium node tests/wechat-touch.cjs index.html`。可追加上一版 HTML 路径及截图目录。使用隔离浏览器上下文和测试域，实际读写浏览器剪贴板，模拟外部微信。覆盖两套布局、六种宽度、主按钮和悬浮按钮、滑动取消、长按松手、重开、重复制与重载。原生验收见[安卓接入说明](../native/android/README.md)。
+
 ## 文件
 
 | 文件 | 来源 | 用途 |
