@@ -706,7 +706,10 @@ app.switchMode(2);t(c,'gift_mode',app.currentMode===2&&w.document.getElementById
 app.switchMode(1);app.lockedPeiPei='固定陪陪';set('peiPei','临时值');set('boss','临时老板');app.clearAll();
 t(c,'clear_locked_restore',w.document.getElementById('peiPei').value==='固定陪陪'&&w.document.getElementById('boss').value==='',{pei:w.document.getElementById('peiPei').value,boss:w.document.getElementById('boss').value});
 set('totalPrice','100');set('paiDan','佳一');set('peiPei','小帆');set('boss','土豆');set('type','一起看');set('duration','1h');app.orderFlow.commitOrder({showSuccess:false,recordBoss:false});
+  // 历史列表在第一次打开时按需渲染。
+  w.document.getElementById('historyBtn').click();
 t(c,'history_saved',app.history.length===1&&w.document.querySelectorAll('#historyList .history-item').length===1,{state:app.history.length,dom:w.document.querySelectorAll('#historyList .history-item').length});
+  w.document.getElementById('sheetClose').click();
 
 // [A4] 备份链路：懒加载完成后 dataPortabilityFeature 才可用
 const dp=app.features?.dataPortabilityFeature||app.dataPortabilityFeature||app.dataPortability;

@@ -238,6 +238,7 @@ class ProjectSettlementEngine {
  matchedRuleId: String(raw.matchedRuleId || ''),
  matchedRuleLabel: String(raw.matchedRuleLabel || ''),
  matchedVariant: String(raw.matchedVariant || ''),
+ ...(raw.matchedAlias ? { matchedAlias: String(raw.matchedAlias) } : {}),
  unitPrice: baseUnitPrice,
  baseUnitPrice,
  surchargeUnitPrice,

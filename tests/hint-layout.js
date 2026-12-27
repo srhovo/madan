@@ -93,7 +93,15 @@ const MEASURE = (ids) => ids.map(id => {
   probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:' + phFont;
   probe.textContent = ph;
   document.body.appendChild(probe);
-  const textW = probe.getBoundingClientRect().width;
+  let textW = probe.getBoundingClientRect().width;
+  // 服务示例按两段排版，测可见行盒而非把两段当作单行。
+  const example = id==='type' && document.querySelector('.service-example');
+  if (example && example.offsetWidth) {
+    const rects=[...example.children].map(n=>n.getBoundingClientRect());
+    const fits = example.textContent===ph && rects.length>0 && rects.every(b=>b.width>0 &&
+      b.left>=r.left-0.5 && b.right<=r.right+0.5 && b.top>=r.top-0.5 && b.bottom<=r.bottom+0.5);
+    textW = fits ? Math.max(...rects.map(b=>b.width)) : r.width+1;
+  }
   probe.remove();
   const padL = parseFloat(cs.paddingLeft) || 0;
   const padR = parseFloat(cs.paddingRight) || 0;
@@ -164,10 +172,12 @@ const MEASURE = (ids) => ids.map(id => {
     const eff = await page.evaluate(() => {
       const q = document.getElementById('giftQuantity');
       const cs = getComputedStyle(q);
-      return { textAlign: cs.textAlign, fontWeight: cs.fontWeight, boxSizing: cs.boxSizing };
+      const price = getComputedStyle(document.getElementById('autoUnitPrice'));
+      const value = el=>[el.textAlign,el.fontSize,el.fontWeight,el.boxSizing].join('/');
+      return { quantity:value(cs), price:value(price), size:parseFloat(cs.fontSize) };
     });
-    ck('个数框的 class 规则实际生效（居中/加粗来自样式表）',
-      eff.textAlign === 'center' && (eff.fontWeight === '700' || eff.fontWeight === 'bold'), JSON.stringify(eff));
+    ck('个数与单价的字号、字重、对齐和盒模型一致',
+      eff.quantity === eff.price && eff.size>=16, JSON.stringify(eff));
     await page.close();
   }
 
@@ -244,57 +254,22 @@ const MEASURE = (ids) => ids.map(id => {
     await page.close();
   }
 
-  // ── ⑤ 两行提示不能被挤压折行 ────────────────────────────────────────────
-  console.log('\n⑤ 两行内联提示：必须保持两行、不折行、不压扁');
-  for (const W of [360, 390]) {
+  console.log('\n⑤ 加价和扣卡费在输入、清空、切换时使用当前模式的占位提示');
+  for (const W of [320,360,390]) {
     const page = await browser.newPage({ viewport: { width: W, height: 900 } });
     await page.goto('file://' + HTML);
-    await page.waitForTimeout(1400);
-    const rows = await page.evaluate(MEASURE, ['surcharge', 'discount', 'discountOverlay']);
-    rows.forEach(r => {
-      if (r.missing || !r.hint) return;
-      const wrapped = r.hint.wrapped.some(n => n > 1);
-      ck(`${W}px：${r.id} 两行提示没有折行`, !wrapped, `每行占 ${r.hint.wrapped.join('/')} 行`);
-      ck(`${W}px：${r.id} 两行提示没有横向溢出`, r.hint.scrollW <= r.hint.boxW + 1,
-        `文字 ${r.hint.scrollW}px / 框 ${r.hint.boxW}px`);
-    });
-    // 直接量文字占据的行盒，避免只统计 span 数量漏掉一个 span 折成多行的情况。
-    // Range 的矩形按字体字形框计算（新版本 Chromium 会超出 line-height），
-    // 因此只用它判断是否折行；位置与宽度以 span 自身的行盒为准。
-    for (const [mode, value] of [['加价', '50%'], ['扣卡费', '15']]) {
-      if (mode === '扣卡费') await page.click('#mode2Btn');
-      const input = page.locator('#surcharge');
-      const hint = page.locator('.field-surcharge .discount-inline-hint');
-      const expected = await hint.innerText();
-      ck(W + 'px：' + mode + ' 提示与模式一致', mode === '加价'
-        ? /数字/.test(expected) && /百分比/.test(expected) && /关键词/.test(expected)
-        : /每人/.test(expected) && /金额/.test(expected));
-      for (const size of [0, 11, 14, 16]) {
-        const ok = await hint.evaluate((h, px) => {
-          const input = document.querySelector('#surcharge').getBoundingClientRect();
-          if (px) h.style.fontSize = px + 'px';
-          const spans = Array.from(h.children);
-          const valid = spans.length === 2 && spans.every(span => {
-            const range = document.createRange();
-            range.selectNodeContents(span);
-            const rects = range.getClientRects();
-            const box = span.getBoundingClientRect();
-            return rects.length === 1 && box.width > 0 && box.width <= input.width &&
-              Math.abs(box.left + box.right - input.left - input.right) <= 2 &&
-              box.top >= input.top - 0.5 && box.bottom <= input.bottom + 0.5;
-          });
-          h.style.removeProperty('font-size');
-          return valid;
-        }, size);
-        ck(W + 'px：' + mode + ' 字号 ' + (size || '默认') + ' 两行居中且未越界', ok);
-      }
+    await page.waitForFunction(()=>window.orderCalculator?._initialized);
+    for (const [mode, value, text] of [['加价','50%','金额、百分比或关键词'],['扣卡费','15','填写每人扣款金额']]) {
+      if (mode==='扣卡费') await page.click('#mode2Btn');
+      const input=page.locator('#surcharge');
+      const [row]=await page.evaluate(MEASURE,['surcharge']);
+      ck(W+'px '+mode+' 提示适配输入框', row.visible && row.ph===text && row.over<=1,JSON.stringify(row));
       await input.fill(value);
-      ck(W + 'px：' + mode + ' 输入后隐藏提示', await hint.isHidden());
-      await page.evaluate(() => window.orderCalculator.clearAll());
-      await page.waitForTimeout(300);
-      ck(W + 'px：' + mode + ' 清空本单后只恢复静态提示',
-        await input.inputValue() === '' && await hint.isVisible() && await hint.innerText() === expected &&
-        await page.locator('#feePanel').isHidden() && await page.locator('#surchargeStatus').textContent() === '');
+      ck('有值时隐藏提示',await input.evaluate(el=>!el.matches(':placeholder-shown')));
+      await page.evaluate(()=>window.orderCalculator.clearAll());
+      await page.waitForFunction(()=>document.getElementById('surcharge').matches(':placeholder-shown'));
+      ck('清空后还原当前模式提示', await input.getAttribute('placeholder')===text &&
+        await page.locator('#feePanel').isHidden() && await page.locator('#surchargeStatus').textContent()==='');
     }
     await page.close();
   }
@@ -397,7 +372,7 @@ const MEASURE = (ids) => ids.map(id => {
     ck('改回 className 后，class 真的会丢（证明这条断言不是摆设）', threw === null && lost === true);
 
     // 反向 3：把派单提示删空，消失断言必须变红
-    const blank = html.replace("placeholder: '例如：下雪',\n lockId: 'PaiDan'", "placeholder: ' ',\n lockId: 'PaiDan'");
+    const blank = html.replace("placeholder: '输入昵称或自动带出',\n lockId: 'PaiDan'", "placeholder: ' ',\n lockId: 'PaiDan'");
     const paiDanBlank = /id: 'paiDan'[\s\S]{0,600}?placeholder: ' '[\s\S]{0,80}?lockId: 'PaiDan'/.test(blank);
     ck('把派单提示删空后，非空白断言确实会失败', paiDanBlank);
   }

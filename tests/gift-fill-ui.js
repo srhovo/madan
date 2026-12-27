@@ -207,7 +207,7 @@ ok('补完价时会把类摘掉（toggle 第二参数为 false 的分支存在�
   /giftCanCommit/.test(umcFn) && /if\s*\(panel\)/.test(umcFn));
 
 /* ============================================================
-   D. 真机渲染验证（宽度 / 可见性 / 是否裁字）
+   D. Chromium 渲染验证（宽度 / 可见性 / 是否裁字）
    ============================================================ */
 console.log('\nD. 真实浏览器渲染');
 
@@ -215,10 +215,10 @@ let chromium = null;
 try {
   ({ chromium } = require('playwright-core'));
 } catch (error) {
-  notes.push('未安装 playwright-core，跳过渲染验证（余下断言不执行）');
+  throw new Error('请先运行 npm ci 和 npx playwright install chromium', { cause: error });
 }
 
-const BROWSERS = [process.env.CHROME_PATH, '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome'].filter(Boolean);
+const BROWSERS = [process.env.CHROME_PATH, chromium.executablePath(), '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome'].filter(Boolean);
 
 (async () => {
   if (chromium) {
@@ -233,7 +233,7 @@ const BROWSERS = [process.env.CHROME_PATH, '/usr/bin/chromium', '/usr/bin/chromi
     }
 
     if (!browser) {
-      notes.push(`无法启动浏览器，跳过渲染验证：${launchErr || '未找到 chromium'}`);
+      throw new Error(`无法启动浏览器，请先安装 Chromium 或设置 CHROME_PATH。${launchErr || '未找到 chromium'}`);
     } else {
       try {
         // 三档窄屏都测：用户手上设备不一，必须逐档确认按钮都放得下
@@ -313,7 +313,7 @@ const BROWSERS = [process.env.CHROME_PATH, '/usr/bin/chromium', '/usr/bin/chromi
           ok(`${W}px：补完后按钮收起`, after.btnHidden === true);
           ok(`${W}px：补完后摘掉补价样式（个数框回到宽形态）`, after.hasFilling === false, after.panelCls);
           ok(`${W}px：三个价都进了记忆库`, JSON.stringify(after.memories) === JSON.stringify(['未知A=20', '同心结=15', '满天星=10'].sort()), JSON.stringify(after.memories));
-          ok(`${W}px：提示行显示明细`, /共 9 个礼物/.test(after.note), after.note);
+          ok(`${W}px：提示行列出三项及准确总数、金额`, /满天星\s+10 × 3 = 30 元\s+同心结\s+15 × 2 = 30 元\s+未知A\s+20 × 4 = 80 元\s+3 种 · 共 9 个 · 合计 140 元/.test(after.note), after.note);
 
           // ---- 场景 3：记忆库已有价的礼物不该被要求重复补 ----
           // 用前面刚补过价的「满天星=10」和「未知A=20」——
@@ -334,7 +334,7 @@ const BROWSERS = [process.env.CHROME_PATH, '/usr/bin/chromium', '/usr/bin/chromi
           ok(`${W}px：记忆库已有价时不进补价流程（按钮收起）`, s3.btnHidden === true, JSON.stringify(s3));
           ok(`${W}px：记忆库已有价时直接算出总价（2×20+1×10=50）`, s3.total === '50', s3.total);
           ok(`${W}px：记忆库已有价时不挂补价样式`, s3.hasFilling === false, JSON.stringify(s3));
-          ok(`${W}px：提示行显示明细而非「还没单价」`, /共 3 个礼物/.test(s3.note) && !/还没有单价/.test(s3.note), s3.note);
+          ok(`${W}px：提示行显示明细而非「还没单价」`, /未知A\s+20 × 2 = 40 元\s+满天星\s+10 × 1 = 10 元\s+2 种 · 共 3 个 · 合计 50 元/.test(s3.note) && !/还没有单价/.test(s3.note), s3.note);
 
           await page.close();
         }
@@ -383,7 +383,7 @@ const BROWSERS = [process.env.CHROME_PATH, '/usr/bin/chromium', '/usr/bin/chromi
           ok('场景 4：记忆库有价即不进补价流程（按钮收起）', s4.btnHidden === true, JSON.stringify(s4));
           ok('场景 4：记忆库有价直接出总价（3×10+2×25=80）', s4.total === '80', s4.total);
           ok('场景 4：不挂补价样式', s4.hasFilling === false, JSON.stringify(s4));
-          ok('场景 4：提示行是明细，不是「还没有单价」', /共 5 个礼物/.test(s4.note) && !/还没有单价/.test(s4.note), s4.note);
+          ok('场景 4：提示行是明细，不是「还没有单价」', /满天星\s+10 × 3 = 30 元\s+同心结\s+25 × 2 = 50 元\s+2 种 · 共 5 个 · 合计 80 元/.test(s4.note) && !/还没有单价/.test(s4.note), s4.note);
           ok('场景 4：无脚本错误', pageErrors.length === 0, pageErrors.join(' | '));
           await page.close();
         }

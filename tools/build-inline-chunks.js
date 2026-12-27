@@ -4,8 +4,7 @@
  *
  * 背景与解决的问题
  * ----------------
- * index.html 是单文件产物（无构建链的代价与优势）。其中 dataPortability /
- * durationCalculator 两个 Feature 的实现代码被 JSON 转义后存在
+ * index.html 是单文件产物。备份、时长计算和陪陪名单等模块被 JSON 转义后存在
  * __INLINE_CHUNKS_RAW__ 这一个超长单行字符串里，由 InlineChunkLoader 延迟加载。
  *
  * 风险：这段代码在编辑器里无法索引、无法 diff、无法 review ——
@@ -25,7 +24,7 @@
  *   JSON.stringify(obj, null, ' ')  →  再 replace(换行+缩进, '')
  *   最后转义反斜杠、反引号、美元加大括号
  *
- * 注意：写完 index.html 后，必须跑 tests/inline-integrity.js 与全量测试。
+ * 生成后用 --check 核对并运行 npm run test:full。
  */
 const fs = require('fs');
 const path = require('path');
@@ -87,9 +86,14 @@ function main() {
   const idx = locateMarkerLine(lines);
   const rawInner = extractRawInner(lines[idx]);
 
-  // 现有键序（不硬编码，从产物里推导，保持稳定）
+  // 保留已有顺序，新增源码按文件名追加。原有源码丢失仍由 readSources 报错。
   const current = decodeChunks(rawInner);
   const order = Object.keys(current);
+  for (const file of fs.readdirSync(SRC_DIR).sort()) {
+    if (!/^[a-zA-Z][a-zA-Z0-9]*\.js$/.test(file)) continue;
+    const name = file.slice(0, -3);
+    if (!order.includes(name)) order.push(name);
+  }
 
   const sources = readSources(order);
   const regenerated = encodeChunks(sources);
@@ -131,7 +135,7 @@ function main() {
   lines[idx] = newLine;
   fs.writeFileSync(HTML_PATH, lines.join('\n'), 'utf8');
   console.log(`已重新生成 ${Object.keys(sources).length} 个内联 chunk（原 ${rawInner.length} 字符 → 新 ${regenerated.length} 字符）`);
-  console.log('请接着运行：node tests/inline-integrity.js && bash tests/run-all.sh');
+  console.log('请接着运行 node tools/build-inline-chunks.js --check 和 npm run test:full');
 }
 
 main();

@@ -46,7 +46,13 @@ async function main(){
        for(let l=0;l<loops;l++)value=fn();
        const ms=(performance.now()-start)/loops;
        const area={history:['historyList'],backup:['dpPreview'],preview:['orderOutput','dockTotal','dockEach','feePanel'],layout:['typeSuggestList']}[key]||[];
-       const html=area.map(id=>document.getElementById(id).innerHTML);
+       // 新版历史的操作按钮有变更，逐条比对正文和顺序。
+       const html=key==='history' ? [...document.querySelectorAll('#historyList .history-item-content')].map(e=>e.textContent)
+        : area.map(id=>{
+            const markup=document.getElementById(id).innerHTML;
+            return id==='feePanel' ? markup.replace(/\n +/g,'\n') : markup;
+          });
+       if(key==='history'&&!html.length)throw Error('没有生成历史记录');
        return {ms,value,html};
       },[k,queries]);
       if(i>=warmups)times[j].push(sample.ms);

@@ -10,7 +10,7 @@
 #   bash tests/run-all.sh --require-package # 当前版本没有对应 zip 即判失败（CI/发版用）
 #   bash tests/run-all.sh --release-flow   # 发版流程中调用：允许「zip 刚生成尚未 git add」
 #
-# 可用 --only 值: engine | chunk | inline | rootsync | settlement | preview | percentcard | wechat | arch | chain | dom | combo | fullchain | nameindex | namereview | types | workload | workloadimport | duration | nickname | namepure | priceindex | mutate | giftcombo | package | otaguard | version | alias | aliasui | historyrefill | hints | giftqty | hintlayout | giftfill | giftfillui | multilibrary | metalayout | ruleid | seasonpair | reg854 | amountprop | xss | uiadapt | dashboard | anchors
+# 可用 --only 值: engine | chunk | inline | rootsync | settlement | preview | percentcard | wechat | arch | chain | dom | combo | fullchain | nameindex | namereview | types | workload | workloadimport | duration | nickname | namepure | priceindex | mutate | giftcombo | package | otaguard | version | alias | aliasui | historyrefill | hints | giftqty | hintlayout | giftfill | giftfillui | multilibrary | metalayout | ruleid | seasonpair | reg854 | amountprop | xss | uiadapt | dashboard | anchors | stars | historysync | backuproundtrip
 #
 # 退出码: 0 全通过 / 1 有套件失败
 set -u
@@ -21,6 +21,16 @@ HTML="$ROOT/index.html"
 VERSION="$(grep -oE "APP_VERSION[[:space:]]*=[[:space:]]*'[0-9]+\.[0-9]+\.[0-9]+(-test\.[0-9]+)?'" "$HTML" | head -1 | grep -oE "[0-9]+\.[0-9]+\.[0-9]+(-test\.[0-9]+)?")"
 OUT="$ROOT/.test-out"
 mkdir -p "$OUT"
+
+# 支持 Playwright 自带的 Chromium 和预装 Chrome 的构建环境。
+if [ -z "${CHROME_PATH:-}" ]; then
+  browser_bin="$(node -p "require('playwright').chromium.executablePath()")" || exit 1
+  if [ -x "$browser_bin" ]; then
+    export CHROME_PATH="$browser_bin"
+  elif command -v google-chrome >/dev/null; then
+    export CHROME_PATH="$(command -v google-chrome)"
+  fi
+fi
 
 FAST=0
 ONLY=""
@@ -701,6 +711,16 @@ if ! should_skip anchors; then
   [ -z "$line" ] && line=$(echo "$out" | grep -oE "[0-9]+ 条锚点全部恰好命中 1 处" | tail -1)
   run_suite anchors "源码锚点体检（变异定位可靠性）" $rc "${line:-无输出}"
 fi
+
+for spec in 'stars star-ranges 星数区间与未定档候选' 'historysync history-sync 跨页历史及拒写保护' 'backuproundtrip backup-roundtrip 备份撤销及多库查价范围'; do
+  read -r suite script label <<< "$spec"
+  if ! should_skip "$suite"; then
+    out=$(node "tests/$script.cjs" "$HTML" 2>&1)
+    rc=$?
+    echo "$out"
+    run_suite "$suite" "$label" "$rc" "$(echo "$out" | tail -1)"
+  fi
+done
 
 # ── 汇总 ───────────────────────────────────────────────────────────
 echo

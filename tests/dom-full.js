@@ -145,8 +145,11 @@ function t(name, ok, actual) { checks[name] = { ok: !!ok, actual }; }
   set('duration', '1h');
   app.orderFlow.commitOrder({ showSuccess: false, recordBoss: false });
   t('history_state_saved', app.history.length === 1, app.history.length);
+  // 历史列表在第一次打开时按需渲染。
+  w.document.getElementById('historyBtn').click();
   t('history_dom_rendered', w.document.querySelectorAll('#historyList .history-item').length === 1,
     w.document.querySelectorAll('#historyList .history-item').length);
+  w.document.getElementById('sheetClose').click();
 
   // ── 7. 数据备份往返（依赖懒加载 dataPortability）───────────
   const dp = app.dataPortabilityFeature || app.dataPortability;

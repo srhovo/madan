@@ -1,5 +1,15 @@
 # 码单器测试脚本
 
+## 开单与安卓升级
+
+使用 `npm ci` 安装锁定的测试依赖，并用 `npx playwright install chromium` 准备浏览器。也可以将 `CHROME_PATH` 指向本机可用的 Chromium。
+
+- `npm run test:ci` 要求有当前版本的 OTA 压缩包，同时检查区间候选、历史并发和备份撤销。
+- `npm run test:ui` 在多个宽度验证开单、折扣、锁定、长名单、管理、礼物和星数区间。可另行安装 WebKit、Firefox，设置 `TEST_BROWSER=webkit` 或 `TEST_BROWSER=firefox` 运行。
+- `npm run test:release` 使用隔离会话验证刷新、备份导入导出、断网、旋转、外部入口模拟和多页面同时开单。
+- `node tests/upgrade-android.cjs ../old.html` 使用此前正式版 HTML 创建资料，切换为本次发布入口，核对原历史、金额、单价库、派单锁定和备注。可在末尾追加从旧 APK 提取的 `assets/public/index.html` 路径。测试使用本地模拟网页来源，系统安装与外部应用跳转需另做真机验证。
+- `node tests/ota-e2e.js` 从实际 OTA 包解压并模拟原生启动，检查健康回执和同版本避免重复下载。
+
 ## 微信跳转专项
 
 运行 `bash tests/run-all.sh --only=wechat` 验证本机偏好、保存、重试、历史失效、超额卡费以及原生能力降级。该套件在快速和全量流程中运行，模拟剪贴板和外部微信。

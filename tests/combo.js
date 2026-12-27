@@ -285,14 +285,14 @@ function t(name, ok, actual) { checks[name] = { ok: !!ok, actual }; }
     const after = app.history.length;
     t('combo6_double_commit_grows', after === before + 2, { before, after });
 
+    // 直接计数按钮处理次数，重复点已选模式无需重算。
     let count = 0;
-    const orig = app.orderFlow.calculate.bind(app.orderFlow);
-    app.orderFlow.calculate = (...a) => { count++; return orig(...a); };
+    const handle = app.ratioFeature.handleModeButtonClick.bind(app.ratioFeature);
+    app.ratioFeature.handleModeButtonClick = (...args) => { count++; return handle(...args); };
     app.bindEvents(); app.bindEvents();
-    const m1 = w.document.getElementById('mode1Btn');
-    if (m1) m1.click();
+    w.document.getElementById('mode2Btn').click();
     await wait(40);
-    t('combo6_rebind_no_duplicate_handler', count === 1, count);
+    t('combo6_rebind_no_duplicate_handler', count === 1 && app.currentMode === 2, {count,mode:app.currentMode});
   }
 
   const realErrors = errors.filter(e => !/api\/track|CORS|ERR_FAILED|net::|Not implemented/.test(e));

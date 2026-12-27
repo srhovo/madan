@@ -222,9 +222,9 @@ ok('布局应用时会写该标记', /applyLayoutVisibility\(\)\s*\{\s*this\.syn
 /* ============ ⑥ 提示文案按码单分流 ============ */
 console.log('\n⑥ 服务类型提示分流');
 
-ok('服务类型字段配了两套提示', /modePlaceholders:\s*\{\s*1:\s*'例如：1h\+2局星耀包c\+1h23min鹅鸭杀'\s*,\s*2:\s*'例如：同心结\+6满天星'\s*\}/.test(HTML), '未找到 modePlaceholders 配置');
-ok('单子码单示例是长文案', HTML.includes('例如：1h+2局星耀包c+1h23min鹅鸭杀'));
-ok('礼物码单示例是组合写法', HTML.includes('例如：同心结+6满天星'));
+ok('服务类型字段配了两套提示', /modePlaceholders:\s*\{\s*1:\s*'例如：1\.5h\+2局星耀包c\+1h23min鹅鸭杀'\s*,\s*2:\s*'如 同心结\+6满天星'\s*\}/.test(HTML), '未找到 modePlaceholders 配置');
+ok('单子码单示例有两种计价方式', HTML.includes('例如：1.5h+2局星耀包c+1h23min鹅鸭杀'));
+ok('礼物码单示例是组合写法', HTML.includes('如 同心结+6满天星'));
 
 /* 渲染器必须能按传入的模式挑 —— 不能自己读 app（AppShellRenderer 不持有 app，踩过） */
 const resolveFn = extractClass('AppShellRenderer');

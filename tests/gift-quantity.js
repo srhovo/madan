@@ -386,10 +386,11 @@ console.log('\n⑦ 刷新链路：输入变化必须真的能触发到算钱');
     autoPriceSrc.length > 0 && !/addEventListener\(\s*'input'/.test(autoPriceSrc));
 }
 
-console.log('\n⑧ 个数框不进 Enter 跳转序列（不干扰原键盘流）');
+console.log('\n⑧ 礼物个数支持回车跳转，隐藏时略过');
 {
-  const inOrder = /getInputFlowFieldOrder\(\)\s*{[\s\S]{0,1200}?giftQuantity/.test(html);
-  ck('个数框不在 Enter 跳转顺序里', !inOrder);
+  const flow = html.match(/getInputFlowFieldOrder\(\)\s*\{([^}]+)\}/)?.[1] || '';
+  ck('礼物个数在单价之后', /'autoUnitPrice',\s*'giftQuantity'/.test(flow));
+  ck('跳过隐藏的输入框', /isInputFlowFieldAvailable\(key\)\s*\{[^}]*!this\.isInputFlowFieldVisible\(key\)/.test(html));
 }
 
 console.log('\n⑨ 反向验证：把功能拆掉后，断言必须变红');

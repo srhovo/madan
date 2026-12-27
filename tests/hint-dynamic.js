@@ -78,6 +78,7 @@ function buildNoteEngine(htmlText) {
     Array,
     // ProjectSettlementEngine.formatNumber 是纯格式化，这里给等价实现
     ProjectSettlementEngine: {
+      roundThree: n => Math.round(n*1000)/1000,
       formatNumber: n => {
         if (!Number.isFinite(n)) return '0';
         return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)));
@@ -95,7 +96,7 @@ globalThis.ModeFlowFeatureStub = ModeFlowFeatureStub;`, sandbox);
 
 // ── 构造一个可用的「假界面」 ────────────────────────────────────────────────
 function makeApp(sandbox, { mode, discount, total }) {
-  const note = { textContent: '礼物码单：折数仅记录，不参与计算' };
+  const note = { textContent: '折扣仅记录，不影响礼物金额' };
   return {
     currentMode: mode,
     el: {
@@ -116,12 +117,12 @@ const sandbox = buildNoteEngine(html);
 const call = (app) => {
   const inst = new sandbox.ModeFlowFeatureStub();
   inst.currentMode = app.currentMode;
-  inst.el = app.el;
+  inst.el = app.el; inst.app = app;
   inst.updateGiftDiscountNote();
   return app.note.textContent;
 };
 
-const DEFAULT_TEXT = '礼物码单：折数仅记录，不参与计算';
+const DEFAULT_TEXT = '折扣仅记录，不影响礼物金额';
 
 console.log('① 礼物码单折数提示：文案随状态变化');
 {
@@ -129,11 +130,13 @@ console.log('① 礼物码单折数提示：文案随状态变化');
   ck('折数未填 → 默认说明', giftNoDiscount === DEFAULT_TEXT, giftNoDiscount);
 
   const giftDiscountNoTotal = call(makeApp(sandbox, { mode: 2, discount: '8', total: '' }));
-  ck('折数已填、无总价 → 直说「不影响总价」', giftDiscountNoTotal.includes('不影响总价') && !giftDiscountNoTotal.includes('仍为'), giftDiscountNoTotal);
-  ck('该状态下文案已与默认说明不同（证明真的会变）', giftDiscountNoTotal !== DEFAULT_TEXT);
+  ck('折数已填、无金额时说明礼物不抵扣', giftDiscountNoTotal === DEFAULT_TEXT, giftDiscountNoTotal);
+  const two=makeApp(sandbox,{mode:2,discount:'8',total:'100'});
+  two.peiPeiCount=2;
+  ck('两人礼物折扣仅记录，显示每人金额及合计',call(two)==='礼物不打折 · 每人 100 × 2 人 = 200 元',two.note.textContent);
 
   const giftDiscountWithTotal = call(makeApp(sandbox, { mode: 2, discount: '8', total: '200' }));
-  ck('折数+总价 200 → 文案带出金额', giftDiscountWithTotal.includes('总价仍为') && giftDiscountWithTotal.includes('200'), giftDiscountWithTotal);
+  ck('折数+总价 200 → 文案带出金额', giftDiscountWithTotal.includes('礼物不打折') && giftDiscountWithTotal.includes('200'), giftDiscountWithTotal);
 
   const giftTotalChanged = call(makeApp(sandbox, { mode: 2, discount: '8', total: '350' }));
   ck('总价改 350 → 金额同步（不会停在旧值）', giftTotalChanged.includes('350') && !giftTotalChanged.includes('200'), giftTotalChanged);
@@ -161,7 +164,7 @@ console.log('\n② 非礼物模式与清理：必须回到默认、不残留');
 console.log('\n③ 容错：坏数据不得抛错、不得写出乱码');
 {
   const badTotal = call(makeApp(sandbox, { mode: 2, discount: '8', total: 'abc' }));
-  ck('总价填非数字 → 退化为「不改变总价」而不是 NaN', !badTotal.includes('NaN') && badTotal.includes('不影响总价'), badTotal);
+  ck('总价填非数字 → 退化为「不改变总价」而不是 NaN', !badTotal.includes('NaN') && badTotal.includes('不影响礼物金额'), badTotal);
 
   const app = makeApp(sandbox, { mode: 2, discount: '8', total: '100' });
   app.el.giftDiscountNote = null;
@@ -171,7 +174,7 @@ console.log('\n③ 容错：坏数据不得抛错、不得写出乱码');
   try {
     const inst = new sandbox.ModeFlowFeatureStub();
     inst.currentMode = 2;
-    inst.el = app.el;
+    inst.el = app.el; inst.app = app;
     inst.updateGiftDiscountNote();
   } catch (e) {
     threw = true;
@@ -231,31 +234,11 @@ console.log('\n⑤ 文案落地：其余提示的改动');
     const m = html.match(new RegExp(`id: '${id}'[\\s\\S]{0,600}?placeholder: '([^']*)'`));
     return m ? m[1] : null;
   };
-  /* 8.3.40：本组原先钉的是 8.3.38 的具体措辞（「填了服务类型，这里多半会自动算」、
-     派单/陪陪留空、加价「填数字直接加/填关键词套用规则」）。
-     8.3.40 按用户要求回到参考版的形式后措辞变了，所以这里改为钉**意图**而不是字面：
-       · 服务时长 —— 仍要传达「多数不用自己算」这层意思，且不得退回「例如：1小时」
-       · 派单/陪陪 —— 必须有可见提示（不许空白）
-       · 加价 —— 仍要两行，且能区分「数字」与「关键词」两种填法
-     这样将来再改措辞时，只要意图还在就不会误报，意图丢了才会红。 */
-  const dur = ph('duration');
-  ck('服务时长提示仍传达「自动算」这层意思', /自动算|会自动/.test(String(dur)), String(dur));
-  ck('服务时长不得退回「例如：1小时」误导示例', dur !== '例如：1小时');
-
-  // 8.3.40：派单/陪陪恢复示例（8.3.38 曾留空，实测空框更难看懂）
-  ck('派单框有可见提示（不许空白）', String(ph('paiDan')).trim().length > 0, JSON.stringify(ph('paiDan')));
-  ck('陪陪框有可见提示（不许空白）', String(ph('peiPei')).trim().length > 0, JSON.stringify(ph('peiPei')));
-
-  ck('老板框提示仍点出「自动带出派单折数」', ph('boss') === '填过自动带出派单折数', String(ph('boss')));
-
-  // 8.3.40：加价框回到两行短文案（长文案在 106px 宽的框里会被折成三行、压扁）
-  const sur = html.match(/inlineHint: \[([^\]]*)\]/g) || [];
-  const surLines = sur.map(s => (s.match(/'([^']*)'/g) || []).map(x => x.replace(/'/g, '')));
-  const surFlat = surLines.flat();
-  ck('加价框仍是两行提示', surLines.some(l => l.length === 2), JSON.stringify(surLines));
-  ck('加价框两行分别指向「数字」与「关键词」两种填法',
-    surFlat.some(t => /数字/.test(t)) && surFlat.some(t => /关键词/.test(t)), JSON.stringify(surFlat));
-  ck('加价框每行不超过 6 个字（窄框里不折行）', surFlat.every(t => t.length <= 6), JSON.stringify(surFlat));
+  ck('时长可自动计算或手填', /自动计算.*手填/.test(ph('duration')));
+  for (const id of ['paiDan','peiPei']) ck(id+' 提示非空', !!ph(id)?.trim());
+  ck('老板提示关联派单、折扣', /派单.*折扣/.test(ph('boss')));
+  ck('加价提示包含全部输入方式',/金额.*百分比.*关键词/.test(ph('surcharge')));
+  ck('切到礼物后提示每人扣款',html.includes("2: '填写每人扣款金额'"));
 }
 
 console.log('\n⑥ 反向验证：把功能拆掉后，断言必须变红');
@@ -265,18 +248,19 @@ console.log('\n⑥ 反向验证：把功能拆掉后，断言必须变红');
     /const text = hasTotal[\s\S]*?note\.textContent = text;/,
     'if (note.textContent !== DEFAULT_TEXT) note.textContent = DEFAULT_TEXT;'
   );
+  ck('动态提示的反向改写已命中',brokenSrc!==html);
   let brokenOk = true;
   try {
     const sb = buildNoteEngine(brokenSrc);
     const app = makeApp(sb, { mode: 2, discount: '8', total: '200' });
     const inst = new sb.ModeFlowFeatureStub();
     inst.currentMode = 2;
-    inst.el = app.el;
+    inst.el = app.el; inst.app = app;
     inst.updateGiftDiscountNote();
     // 旧行为下文案应停在默认那句 —— 即我们的断言本该失败
     brokenOk = app.note.textContent !== DEFAULT_TEXT;
   } catch (e) {
-    brokenOk = false;
+    throw e;
   }
   ck('拆掉动态文案后，正向断言确实会失败（不是假的绿）', brokenOk === false);
 

@@ -74,7 +74,7 @@ function stripCssComments(src) {
  * 结果伪元素盖住了整个陪陪区，陪陪输入框点不了 —— 页面不报错、测试也不红。
  */
 function staticHostsWithInsetAfter(src) {
-  const clean = stripCssComments(src);
+  const clean = stripCssComments([...src.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map(m=>m[1]).join('\n'));
   const tails = new Set();
   const re = /([^{}]+)::after\s*\{([^}]*)\}/g;
   let m;
@@ -137,12 +137,9 @@ const RULES = [
     break: (src) => src.replace('--color-text-hint: #5f6b76;', '--color-text-hint: #999;')
   },
   {
-    name: '折数内联提示使用达标色（不是 #999）',
-    test: (src) => {
-      const body = ruleBody(src, '#primaryFieldsContainer .discount-inline-hint');
-      return !!body && /color:\s*var\(--color-text-hint\)/.test(body);
-    },
-    break: (src) => src.replace(/(#primaryFieldsContainer \.discount-inline-hint \{[^}]*?)color:\s*var\(--color-text-hint\)/, '$1color: var(--color-text-lighter)')
+    name: '开单输入提示使用已验证的对比色',
+    test: src=>/\.desk-card :is\(input,textarea\)::placeholder\{color:#60718a;/.test(src),
+    break: src=>src.replace('::placeholder{color:#60718a;', '::placeholder{color:#999;')
   },
   {
     name: '「自定义 / 单价」标签使用达标色',
@@ -169,11 +166,11 @@ const RULES = [
   {
     name: '陪陪区锁定按钮保留自身定位上下文（防止伪元素重现时再盖住输入框）',
     test: (src) => {
-      const body = stripCssComments(ruleBody(src, '.input-group.peipei-group > .lock-btn') || '');
+      const body = stripCssComments(ruleBody(src, '#primaryFieldsContainer .input-group.nickname-field>.lock-btn') || '');
       return /position:\s*relative/.test(body);
     },
     break: (src) => src.replace(
-      /(\.input-group\.peipei-group > \.lock-btn \{(?:\s*\/\*[\s\S]*?\*\/)*\s*)position: relative;/,
+      /(\.input-group\.nickname-field>\.lock-btn \{[^}]*?)position:relative;/,
       '$1position: static;'
     )
   },
@@ -243,7 +240,7 @@ const RULES = [
     test: (src) => {
       const i = src.indexOf('set(modal, visible) {');
       if (i < 0) return false;
-      return src.slice(i, i + 500).includes('this.ensureAccessibleName(modal)');
+      return src.slice(i, src.indexOf("modal.classList.toggle('active', visible)",i)).includes('this.ensureAccessibleName(modal)');
     },
     break: (src) => {
       const i = src.indexOf('set(modal, visible) {');
@@ -261,33 +258,25 @@ const RULES = [
     break: (src) => src.replace(/html\.layout-simple \.mode-selector\s*\{[^}]*\}/, 'html.layout-simple .mode-selector {}')
   },
   {
-    name: '平板竖屏字段两列',
-    test: (src) => {
-      const b = mediaBlock(src, '@media (orientation: portrait) and (min-width: 768px)');
-      return !!b && /#primaryFieldsContainer\s*\{[^}]*repeat\(2,/.test(b);
-    },
-    break: (src) => src.replace(/(@media \(orientation: portrait\) and \(min-width: 768px\) \{\s*#primaryFieldsContainer\s*\{[^}]*?)repeat\(2, minmax\(0, 1fr\)\)/, '$1minmax(0, 1fr)')
+    name: '开单输入字段单列，桌面右侧同步显示结果',
+    test: src => /#md #primaryFieldsContainer\{display:grid;grid-template-columns:minmax\(0,1fr\)/.test(src)
+      && /#workspace \.main-content\{[^}]*grid-template-columns:minmax\(0,1\.21fr\) minmax\(0,1fr\)/.test(src),
+    break: src => src.replace('minmax(0,1.21fr) minmax(0,1fr)','minmax(0,1fr)')
   },
   {
-    name: '平板横屏字段单列（双栏时左栏不足两列）',
-    test: (src) => {
-      const b = mediaBlock(src, '@media (orientation: landscape) and (min-width: 768px)');
-      return !!b && /#primaryFieldsContainer\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/.test(b);
-    },
-    break: (src) => src.replace(/(@media \(orientation: landscape\) and \(min-width: 768px\) \{\s*#primaryFieldsContainer\s*\{[^}]*?)grid-template-columns:\s*minmax\(0, 1fr\)/, '$1grid-template-columns: repeat(2, minmax(0, 1fr))')
+    name: '窄屏切换为单栏，采用底部详情',
+    test: src => /@media\(max-width:768px\)\{[^@]*#md #workspace \.main-content\{grid-template-columns:minmax\(0,1fr\)\}[^@]*#md #desktopReceipt\{display:none\}/.test(src),
+    break: src => src.replace('#md #desktopReceipt{display:none}', '#md #desktopReceipt{display:block}')
   },
   {
-    name: '横屏平板折数行改纵向（三个框不再挤成一行）',
-    test: (src) => {
-      const b = mediaBlock(src, '@media (orientation: landscape) and (min-width: 1024px)');
-      return !!b && /\.discount-paidan-row\s*\{[^}]*flex-direction:\s*column/.test(b) && /align-items:\s*stretch/.test(b);
-    },
-    break: (src) => src.replace(/(@media \(orientation: landscape\) and \(min-width: 1024px\) \{[^}]*?)flex-direction:\s*column;\s*align-items:\s*stretch;/, '$1flex-direction: row;')
+    name: '折扣与叠折按实际可用宽度调整',
+    test: src => /@container discount \(max-width:315px\)\{\s*#md #primaryFieldsContainer \.discount-combo-row\{grid-template-columns:minmax\(0,1fr\) 108px\}/.test(src),
+    break: src => src.replace('@container discount (max-width:315px)', '@container discount (max-width:200px)')
   },
   {
-    name: '叠加折数 placeholder 在窄框里不截断（12px）',
-    test: (src) => /\.discount-combo-overlay input::placeholder\s*\{[^}]*font-size:\s*12px/.test(src),
-    break: (src) => src.replace(/\.discount-combo-overlay input::placeholder\s*\{[^}]*\}/, '.discount-combo-overlay input::placeholder {}')
+    name: '折扣输入提示包含 3 种填法',
+    test: src => src.includes("placeholder: '输入8/80/0.8均为8折'"),
+    break: src => src.replace("placeholder: '输入8/80/0.8均为8折'", "placeholder: ''")
   }
 ];
 
@@ -357,6 +346,7 @@ const RULES = [
           });
           return {
             small, cols,
+            panes: getComputedStyle(document.querySelector('#workspace .main-content')).gridTemplateColumns.split(' ').length,
             named: modalNames.filter(Boolean).length,
             totalModals: modalNames.length,
             overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
@@ -366,7 +356,8 @@ const RULES = [
         check(`${label} ${w}×${h}：输入框都 ≥16px`, r.small.length === 0, r.small.join(',') || '全部达标');
         check(`${label} ${w}×${h}：没有横向溢出`, !r.overflow);
         check(`${label} ${w}×${h}：弹窗都有可访问名称`, r.named === r.totalModals, `${r.named}/${r.totalModals}`);
-        const wantCols = w < 768 ? 1 : (h > w ? 2 : 1);
+        const wantCols = 1;
+        check(label+' 开单和详情栏数',r.panes===(w<=768?1:2),r.panes);
         check(`${label} ${w}×${h}：字段列数 ${wantCols}`, r.cols === wantCols, `实际 ${r.cols}`);
 
         // 真实点击：8.4.0 的陪陪输入框点不了，页面不报错、尺寸也正常，

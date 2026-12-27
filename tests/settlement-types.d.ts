@@ -11,7 +11,7 @@ type SurchargeInput = { ruleId?: string; name?: string; target?: string; keyword
 type ProjectInput = {
  id?: string; quantityMode?: BillingMode; quantityRaw?: string | number;
  serviceRaw?: string; serviceDisplay?: string; matchedRuleId?: string; matchedRuleLabel?: string;
- matchedVariant?: string; baseUnitPrice?: number | string; unitPrice?: number | string;
+ matchedVariant?: string; matchedAlias?: string; baseUnitPrice?: number | string; unitPrice?: number | string;
  surcharges?: SurchargeInput[]; priceSource?: string; createdAt?: number; libraryId?: string;
  entrySource?: string; sourceExpression?: string;
 };

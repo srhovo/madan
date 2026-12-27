@@ -94,7 +94,8 @@ async function run(file,check){
  const saved=[{name:'样本',total:13}];
  assert.ok(disk.setPersistent('history',saved));assert.equal(encoded,JSON.stringify(saved));
  keep(disk.getPersistent('history',null));
- a.history=[];
+ // 上一项验证过备份哨兵。开始独立的复制测试前，同步重置持久化列表和内存列表。
+ assert.ok(a.historyFeature.save([]));
  const flow=a.orderFlow, clips=[];
  let jumps=0;
  flow.copyToClipboard=async text=>{clips.push(text);return clips.length>1};

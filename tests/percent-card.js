@@ -88,6 +88,7 @@ async function checkOrder(w) {
   assert.equal(el('totalPrice').value, '172');
   mode(2);
   assert.equal(label(),'扣卡费');
+  assert.equal(el('surcharge').placeholder,'填写每人扣款金额');
   assert.equal(el('surcharge').value,'');
   check(172,120.4);
   await fee('15');
@@ -161,7 +162,8 @@ async function checkOrder(w) {
   await fee('15');
   mode(1);
   assert.equal(note(),'手写');
-  assert.equal(label(),'加价（可选）');
+  assert.equal(label(),'加价');
+  assert.equal(el('surcharge').placeholder,'金额、百分比或关键词');
   assert.equal(el('surcharge').value,'');
   mode(2);
   assert.equal(el('surcharge').value,'');

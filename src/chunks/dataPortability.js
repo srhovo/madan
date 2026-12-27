@@ -21,7 +21,7 @@ window.DataPortabilityFeature = class {
  this._activeFileReader = null;
  this._applyImportPending = false;
  this._importInputDebounceTimer = null;
- this._clubLoading = false;
+ this._clubRequest = null;
  this.MEMEX_REPO = { owner: 'srhovo', repo: 'memex', branch: 'main', rawBase: 'https://madan.pages.dev/memex' };
  }
 
@@ -153,6 +153,7 @@ window.DataPortabilityFeature = class {
  this.renderExportModules();
  this.updateShareButtonState();
  this.resetPreview();
+ if (this.readImportText()) this.parseImport({ silent:true });
  this.refreshUndoAvailability();
  if (this.app.el.dpFileInput) this.app.el.dpFileInput.value = '';
  }
@@ -266,6 +267,14 @@ window.DataPortabilityFeature = class {
  return name;
  }
 
+ // 查价范围与编辑目标彼此独立。只备份或恢复部分库时，不能引用未选的库。
+ lookupIds(data, libraries) {
+   const allowed = new Set(libraries.map(lib => lib.id));
+   const selected = (Array.isArray(data.mergedLibraryIds) ? data.mergedLibraryIds : []).filter(id => allowed.has(id));
+   if (selected.length) return [...new Set(selected)];
+   return [allowed.has(data.activeLibraryId) ? data.activeLibraryId : libraries[0].id];
+ }
+
  normalizeIncomingPriceLibraries(value) {
  const store = this.app.priceLibraryStore;
  if (!value || typeof value !== 'object' || Array.isArray(value) || !Array.isArray(value.libraries) || !value.libraries.length) throw new Error('价格库备份格式不正确');
@@ -290,6 +299,7 @@ window.DataPortabilityFeature = class {
  const candidateData = {
  schemaVersion: store.schemaVersion,
  activeLibraryId,
+ mergedLibraryIds: this.lookupIds(value, libraries),
  libraries,
  createdAt: Number(value.createdAt) || Math.min(...libraries.map(library => library.createdAt)),
  updatedAt: Number(value.updatedAt) || Math.max(...libraries.map(library => library.updatedAt)),
@@ -444,6 +454,7 @@ window.DataPortabilityFeature = class {
  return {
  schemaVersion: this.app.priceLibraryStore.schemaVersion,
  activeLibraryId: libraries.some(library => library.id === data.activeLibraryId) ? data.activeLibraryId : libraries[0].id,
+ mergedLibraryIds: this.lookupIds(data, libraries),
  libraries,
  createdAt: data.createdAt,
  updatedAt: data.updatedAt
@@ -730,6 +741,8 @@ window.DataPortabilityFeature = class {
  }
 
  resetPreview() {
+ clearTimeout(this._importInputDebounceTimer);
+ this._importInputDebounceTimer = null;
  this.lastImport = null;
  this.importPriceLibraryIds.clear();
  this._lastRenderedImport = null;
@@ -738,9 +751,11 @@ window.DataPortabilityFeature = class {
  }
 
  handleImportInput() {
+ // 手动修改的草稿优先，早先选择的大文件不能在稍后覆盖它。
+ this.cancelFileRead();
  this.resetPreview();
- if (this._importInputDebounceTimer) clearTimeout(this._importInputDebounceTimer);
  this._importInputDebounceTimer = setTimeout(() => {
+ this._importInputDebounceTimer = null;
  const text = this.readImportText();
  if (text) this.parseImport();
  }, 500);
@@ -750,8 +765,7 @@ window.DataPortabilityFeature = class {
  return `${this.MEMEX_REPO.rawBase}/${encodeURIComponent(file)}?t=${Date.now()}`;
  }
 
- async fetchJson(url, errorMessage) {
- const controller = new AbortController();
+ async fetchJson(url, errorMessage, controller = new AbortController()) {
  const timeoutId = setTimeout(() => controller.abort(), 8000);
  try {
  const response = await fetch(url, { method: 'GET', cache: 'no-store', signal: controller.signal });
@@ -766,8 +780,8 @@ window.DataPortabilityFeature = class {
  }
  }
 
- async fetchClubList() {
- const data = await this.fetchJson(this.getMemexRepoUrl('index.json'), '记忆库仓库未配置 Club 清单');
+ async fetchClubList(controller) {
+ const data = await this.fetchJson(this.getMemexRepoUrl('index.json'), '记忆库仓库未配置 Club 清单', controller);
  if (!data || typeof data !== 'object') throw new Error('Club 清单格式错误');
  const clubs = Array.isArray(data.clubs) ? data.clubs : [];
  if (!clubs.length) throw new Error('暂无可用 Club');
@@ -788,32 +802,26 @@ window.DataPortabilityFeature = class {
  container.innerHTML = html || '<div class="club-select-empty">暂无可用 Club</div>';
  }
 
- setClubLoading(loading) {
- this._clubLoading = loading;
- const btn = this.app.el.dpSelectClubBtn;
- if (btn) {
- btn.disabled = loading;
- btn.textContent = loading ? '加载中...' : '选择 Club';
- }
- const list = this.app.el.clubSelectList;
- if (list && loading) list.innerHTML = '<div class="club-select-loading">正在拉取 Club 清单...</div>';
- }
-
  async openClubSelect() {
- if (this._clubLoading) return;
- this.setClubLoading(true);
- try {
- const clubs = await this.fetchClubList();
- this.renderClubList(clubs);
+ if (this._clubRequest) return;
+ const request = this._clubRequest = new AbortController();
+ this.app.el.clubSelectList.innerHTML = '<div class="club-select-loading" role="status">正在读取 Club 清单…</div>';
  this.app.openModal(this.app.el.clubSelectModal);
+ try {
+ const clubs = await this.fetchClubList(request);
+ if (request !== this._clubRequest) return;
+ this.renderClubList(clubs);
  } catch (error) {
+ if (request !== this._clubRequest) return;
+ this.closeClubSelect();
  this.handleClubError(error);
- } finally {
- this.setClubLoading(false);
  }
  }
 
  closeClubSelect() {
+ // 返回后即使旧请求已读完，也不能重新打开面板或改写导入草稿。
+ this._clubRequest?.abort();
+ this._clubRequest = null;
  this.app.closeModal(this.app.el.clubSelectModal);
  }
 
@@ -837,34 +845,42 @@ window.DataPortabilityFeature = class {
  }
 
  async loadClubFile(file, label) {
+ const request = this._clubRequest;
+ if (!request) return;
  const list = this.app.el.clubSelectList;
  if (list) list.innerHTML = `<div class="club-select-loading">正在加载 ${this.app.escapeHtml(label)}...</div>`;
  try {
- const data = await this.fetchJson(this.getMemexRepoUrl(file), '该 Club 记忆库文件不存在');
+ const data = await this.fetchJson(this.getMemexRepoUrl(file), '该 Club 记忆库文件不存在', request);
+ if (request !== this._clubRequest) return;
  if (!data || typeof data !== 'object' || !data.modules) throw new Error('Club 记忆库数据格式错误');
  const text = JSON.stringify(data, null, 2);
  if (this.app.el.dpImportText) this.app.el.dpImportText.value = text;
  this.closeClubSelect();
  this.parseImport();
  } catch (error) {
+ if (request !== this._clubRequest) return;
+ this.closeClubSelect();
  this.handleClubError(error);
  }
  }
 
- parseImport() {
+ parseImport({ silent=false } = {}) {
  try {
  const backup = this.parseBackupText(this.readImportText());
  this.lastImport = backup;
  this.initializeImportPriceSelection(backup);
  this.renderPreview(backup);
- if (this.updateImportApplyState(backup)) this.app.showSuccess('备份解析成功');
+ const ready = this.updateImportApplyState(backup);
+ if (silent) return;
+ if (ready) this.app.showSuccess('备份解析成功');
  else this.app.showInfo('备份已解析，请调整价格库选择后再导入');
  } catch (error) {
  this.lastImport = null;
  this.importPriceLibraryIds.clear();
  this._lastRenderedImport = null;
  if (this.app.el.dpApplyImportBtn) this.app.el.dpApplyImportBtn.disabled = true;
- this.app.showError(error.message || '备份解析失败');
+ if (silent && this.app.el.dpPreview) this.app.el.dpPreview.textContent = error.message || '备份解析失败';
+ else this.app.showError(error.message || '备份解析失败');
  }
  }
 
@@ -935,10 +951,18 @@ window.DataPortabilityFeature = class {
    return JSON.stringify([this.snapshotValues(keys), saved]);
  }
 
+ // 锁定值与表单中临时填写的值可能不同。草稿只在当前页面保留，不进入备份。
+ lockDraft(keys) {
+   if (!keys.includes('lockedBoss')) return null;
+   return Object.fromEntries(this.app.inputFlowFeature.getLockedFieldConfigs().map(({key}) =>
+     [key, this.app.el.inputs[key].value]));
+ }
+
  captureUndoSnapshot(modules) {
    const keys = this.importKeys(modules);
    this.undoSnapshot = {
-     ...this.snapshotValues(keys), keys, createdAt:Date.now(), after:this.undoFingerprint(keys)
+     ...this.snapshotValues(keys), keys, createdAt:Date.now(), after:this.undoFingerprint(keys),
+     draft:this.lockDraft(keys)
    };
    this.refreshUndoAvailability();
  }
@@ -992,7 +1016,14 @@ window.DataPortabilityFeature = class {
          this.app.enhancedExtractor.markLearningCollectionsDirty();
        } else this.app[key] = this.clone(snapshot[key]);
      }
-     return this.refreshAfterImport(snapshot.keys);
+     const draft = snapshot.draft && { ...snapshot.draft };
+     if (draft && snapshot.appliedDraft) {
+       const current = this.lockDraft(snapshot.keys);
+       for (const key of Object.keys(draft)) {
+         if (current[key] !== snapshot.appliedDraft[key]) draft[key] = current[key];
+       }
+     }
+     return this.refreshAfterImport(snapshot.keys, draft);
    } catch {
      return false;
    } finally {
@@ -1000,7 +1031,7 @@ window.DataPortabilityFeature = class {
    }
  }
 
- refreshAfterImport(keys = this.importKeys()) {
+ refreshAfterImport(keys = this.importKeys(), draft = null) {
    const app = this.app;
    const has = key => keys.includes(key);
    const writes = [
@@ -1033,8 +1064,7 @@ window.DataPortabilityFeature = class {
      app.extractionFeature?.updateSavedNamesList?.();
    }
    if (has('lockedBoss')) {
-     app.inputFlowFeature.applyLockedDataToUI();
-     app.inputFlowFeature.getLockedFieldConfigs().forEach(c => app.inputFlowFeature.syncLockedFieldVisual(c));
+     app.inputFlowFeature.applyLockedDataToUI(draft);
      app.inputFlowFeature.updatePeiPeiCount();
    }
    if (has('hiddenModules')) app.layoutFeature?.applyLayoutVisibility?.();
@@ -1150,6 +1180,7 @@ window.DataPortabilityFeature = class {
  const data = {
  schemaVersion: store.schemaVersion,
  activeLibraryId: selectedIds.has(incoming.activeLibraryId) ? incoming.activeLibraryId : selectedLibraries[0].id,
+ mergedLibraryIds: this.lookupIds(incoming, selectedLibraries),
  libraries: selectedLibraries.map(library => this.clone(library)),
  createdAt: Number(incoming.createdAt) || Date.now(),
  updatedAt: Date.now()
@@ -1221,6 +1252,7 @@ window.DataPortabilityFeature = class {
  try {
  this.applyBackup(this.lastImport, mode);
  this.undoSnapshot.after = this.undoFingerprint(this.undoSnapshot.keys);
+ this.undoSnapshot.appliedDraft = this.lockDraft(this.undoSnapshot.keys);
  } catch (error) {
  const snapshot = this.undoSnapshot;
  const restored = this.restoreImportSnapshot(snapshot);
@@ -1270,7 +1302,7 @@ window.DataPortabilityFeature = class {
    this.app.showInfo('请先完成当前旧单编辑，再撤销导入');
    return false;
  }
- const beforeUndo = { keys:snapshot.keys, ...this.snapshotValues(snapshot.keys) };
+ const beforeUndo = { keys:snapshot.keys, ...this.snapshotValues(snapshot.keys), draft:this.lockDraft(snapshot.keys) };
  if (!this.restoreImportSnapshot(snapshot)) {
    const back = this.restoreImportSnapshot(beforeUndo);
    this.app.showError(back ? '撤销写入失败，已恢复到撤销前' : '撤销与恢复均失败，请暂停录单并核对原备份');
