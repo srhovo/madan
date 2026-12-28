@@ -4,9 +4,9 @@
 
 ## 观看使用教程
 
-在「管理 → 使用说明与教程」点「播放使用教程」，可全屏观看。视频用下雪、林林和小1演示区间计价、加价、扣卡费、重名编辑与备份换机。
+在「管理 → 使用说明与教程」点「播放使用教程」，可全屏观看。新版教程采用 48 kHz 普通话配音，用下雪、林林和小1演示区间计价、加价、扣卡费、重名编辑与备份换机。
 
-[播放视频](https://cdn.jsdmirror.com/gh/srhovo/tutorialvideo@3a4f30f367cf302163ee14b38f7a6e9c5de6ce3a/video.mp4) · [备用线路](https://cdn.jsdelivr.net/gh/srhovo/tutorialvideo@3a4f30f367cf302163ee14b38f7a6e9c5de6ce3a/video.mp4) · [章节和字幕](https://github.com/srhovo/tutorialvideo#按操作跳转)
+[播放视频](https://cdn.jsdmirror.com/gh/srhovo/tutorialvideo@d93820ef9e7b0ce223070d4b11d67f18437d033a/video.mp4) · [备用线路](https://cdn.jsdelivr.net/gh/srhovo/tutorialvideo@d93820ef9e7b0ce223070d4b11d67f18437d033a/video.mp4) · [章节和字幕](https://github.com/srhovo/tutorialvideo#按操作跳转)
 
 - 开单和打开说明时均不请求视频。点击播放才连接主线路。起播缓慢或持续卡顿时，程序会试读备用线路的前 1 KiB，验证成功且原播放仍未恢复才切换。播放错误时直接尝试备用线路。每次自动切换最多一次，避免来回跳转。
 - 手动点「换线路」可以接着原进度和倍速播放。手机要求再次点播放时按提示操作。两条线路都失败时可重试。退出播放器会停止播放、释放视频，并取消尚未完成的试读。
@@ -381,7 +381,7 @@ node tools/css-diff-check.js <改动前.html> <改动后.html>
 
 ## 版本
 
-当前版本：`8.4.59`
+当前版本：`8.4.60`
 
 版本规则：第三位用于内部修订；第二位在整体达到预期、无已知阻断并确认可交付后晋升。
 

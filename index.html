@@ -5,7 +5,7 @@
  <meta charset="UTF-8">
  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
  <meta name="theme-color" content="#f2f5fa">
- <title>码单器8.4.59</title>
+ <title>码单器8.4.60</title>
  <style>
  :root {
  /* 颜色变量 */
@@ -4777,7 +4777,7 @@ html body #typeSuggestList[data-suggestion-owner="surcharge"] {display:none!impo
 
 
  <script>
-const APP_VERSION = '8.4.59';
+const APP_VERSION = '8.4.60';
 const MESSAGE_DURATION_MS = 3000;
 // Release note: 8.3.52 修复「导入下次见club后，切到默认价格表等其它库时，下次见价格表整体消失」——赛季配对不再因当前库是第三方而整对隐藏，并按折叠态/展开态各自给出展开与收起入口。
 // Release note: 8.3.51 修复「已在查价范围内的项目被重复保存 / 跨库复制」——现在只保存真正的新项目；顺带修掉 6 处元素路径写错导致「单项目 + 手输单价」保存链路失效的问题。
@@ -4833,7 +4833,7 @@ const MESSAGE_DURATION_MS = 3000;
 // Release note: 8.3.32 补齐「缺失的信息」注释，零功能改动、零逻辑改动。本次把 8.3.31 审计中列为「缺失信息」而暂缓的部分全部补上：① 为 22 个缺少类级职责注释的顶层类补上职责说明（含 EnhancedNameExtractor、GiftMemoryEngine、ProjectExpressionEngine、PinyinKeyEngine、全部 Ui* 组件、NameCorrectionModal、FeatureEventScope、ServiceSuggestionFeature、PriceQuickPickFeature、PriceRuleEditorFeature、SurchargeFeature、GiftMemoryFeature、PriceMemoryFeature、DeviceScopeFeature、AutoPriceFeature、HistoryFeature、BossMemoryFeature）——至此 index.html 中 56 个类全部带职责注释，不再有「打开类不知道它干什么」的情况；② 为两个内联 chunk（dataPortability、durationCalculator）补上文件级 banner 注释，说明它们是「被 JSON 转义后存于 __INLINE_CHUNKS_RAW__ 单行字符串中的内联源码」这一关键事实与双向同步要求；③ 修正两处「注释张冠李戴」：原本贴在 DurationCalculatorEngine 上方的「集合持久化边界」注释、以及贴在 CollectionStoreBoundary 上方的「创建终极存储管理器」注释，均已改为与所注释类真正对应的说明。以上全部为注释行增删，业务逻辑、计算引擎、存储结构、UI 行为完全未改动（已用脚本逐行核对：新增行除内联模板字符串行外全部以 // 开头，内联 chunk 正文逐字节一致）。
 // Release note: 8.3.31 全仓库注释与文档的可维护性审计与订正，零功能改动、零逻辑改动。① 清理一处孤儿注释残骸：index.html 里曾有连续 9 个「模块分隔线」标题（集合持久化边界 / 8.2 价格规则数据模型 / 段位解析 / 跨类型冲突检测 / 多项目表达式解析 / 结构化项目与结算 / 历史记录存储边界 / 老板目录边界 / 单价记忆库），但它们描述的模块早已定义在更靠前的行（L5717~L8224），这些标题实际紧跟着的只有 PriceLibraryStore 一个类——是历史上模块搬移留下的注释残骸，会让维护者误判代码位置。已删除这 30 行冗余标题，仅保留与 PriceLibraryStore 对应的那一个。② README 订正：测试防线由「6 套」更正为「7 套」（两处），结构清单补齐 4 个发布专项测试脚本，并标注 update-checker.js / analytics.js 自 8.3.30 起已内联进 index.html。③ 在 index.html 的内联脚本块补「维护须知」：写明这两个 script 块是仓库根目录两个 .js 源文件的逐字副本，改动需双向同步，并给出校验命令。④ 顺带规避一个工具解析隐患：HTML 注释里不再出现裸 <script 字样（会干扰按标签切片的测试脚本）。业务逻辑、计算引擎、存储结构完全未改动。
 // Release note: 8.3.30 修复安卓端「每隔一小会儿就自动重新加载」的循环重载。根因不在业务代码，而在发布产物：从 8.3.26 起，OTA 更新包只打包了 index.html 一个文件，但 index.html 里仍以 <script src> 引用 update-checker.js 与 analytics.js —— 这两个文件没有进包。缺了 update-checker.js，资源包切换后 Updater.notifyAppReady() 永远不会被调用，原生层等满 appReadyTimeout 就认定这一版包「不健康」并自动回退到旧包；回退后本机 APP_VERSION 仍是旧值，下次启动又判定「有新版本」，于是 下载 → 切换 → 回退 → 再判定 无限循环，用户看到的就是 App 反复重新加载。修复分两层：① 把 update-checker.js 与 analytics.js 的内容内联进 index.html，单文件彻底自包含，今后无论怎么打包都不会再漏文件；② 给更新逻辑加「同一版本只尝试一次」的持久化闸门，即使将来还有别的因素导致切换不生效，也最多尝试一次就安静停在当前版本，不会无限重载。另修正一处危险兜底：原先读不到本机版本号时会退化成 '0.0.0'（最小版本），导致任何云端版本都被判为「更新」；现在读不到就放弃本次检查，不发车。业务逻辑、计算引擎、存储结构零改动。
-const TUTORIAL_VIDEO_URL = 'https://cdn.jsdmirror.com/gh/srhovo/tutorialvideo@3a4f30f367cf302163ee14b38f7a6e9c5de6ce3a/video.mp4';
+const TUTORIAL_VIDEO_URL = 'https://cdn.jsdmirror.com/gh/srhovo/tutorialvideo@d93820ef9e7b0ce223070d4b11d67f18437d033a/video.mp4';
 const WECHAT_OPEN_URL = 'weixin://'; // 生成订单后尝试唤起微信主界面
  // 核心存储 key：history、bossMemory、priceMemory、priceLibraries、modeRatios、enhancedNameExtractorData、recentBosses。
  // 核心存储 key：hiddenModules、layoutTemplates、lockedPeiPei/lockedPaiDan/lockedBoss；旧 key 禁止改名以免丢本地数据。
