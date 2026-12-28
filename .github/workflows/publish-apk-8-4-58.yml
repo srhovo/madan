@@ -1,0 +1,29 @@
+name: Publish signed Android 8.4.58
+on:
+  push:
+    branches: [release/apk-8.4.58]
+permissions:
+  contents: write
+concurrency: publish-apk-8-4-58
+jobs:
+  release:
+    if: github.repository == 'srhovo/madan'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            android-release
+      - name: Verify and publish signed APK
+        working-directory: android-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: srhovo/madan
+        run: |
+          set -euo pipefail
+          echo '35feff8e1951fe3bd60e1fd25607a38d53e743e030b1590c33a7209c12749014  madan-8.4.58.apk' | sha256sum --check -
+          gh release create v8.4.58 'madan-8.4.58.apk#下雪码单器 8.4.58.apk' --target 0ceefbaf904e6fb3a350736c31beac09b5a6ba34 --title '下雪码单器 8.4.58' --notes-file release.md --latest
+          gh release download v8.4.58 --pattern 'madan-8.4.58.apk' --dir check
+          cmp 'madan-8.4.58.apk' 'check/madan-8.4.58.apk'
