@@ -38,6 +38,9 @@ async function init(width,height,android=false){
    if(r.request().url()===url)return r.fulfill({contentType:'text/html; charset=utf-8',body:html});
    // WebKit also routes locally generated in-memory scripts. Never allow a remote fetch.
    if(r.request().url().startsWith('blob:'+new URL(url).origin+'/'))return r.continue();
+   // Explicit tutorial playback is covered separately. All other network access stays blocked.
+   if(r.request().resourceType()==='media' && /^https:\/\/cdn\.(jsdmirror\.com|jsdelivr\.net)\/gh\/srhovo\/tutorialvideo@[a-f0-9]{40}\/video\.mp4$/.test(r.request().url()))
+     return r.abort();
    network.push(r.request().url());return r.abort();
  });
  await page.addInitScript(()=>{

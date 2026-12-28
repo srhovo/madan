@@ -20,6 +20,8 @@ window.DataPortabilityFeature = class {
  this._fileReadSeq = 0;
  this._activeFileReader = null;
  this._applyImportPending = false;
+ this._completedImport = null;
+ this._resultTimer = null;
  this._importInputDebounceTimer = null;
  this._clubRequest = null;
  this.MEMEX_REPO = { owner: 'srhovo', repo: 'memex', branch: 'main', rawBase: 'https://madan.pages.dev/memex' };
@@ -57,14 +59,18 @@ window.DataPortabilityFeature = class {
  return this.app.priceLibraryStore.createFromLegacy(this.app.priceMemory || []);
  }
 
- renderExportModules() {
+ exportLibraryOptions(selected = null, priceData = this.getCurrentPriceLibrariesData()) {
  const app = this.app;
- const priceData = this.getCurrentPriceLibrariesData();
- const libraryOptions = (priceData?.libraries || []).map(library => `
+ return (priceData?.libraries || []).map(library => `
  <label class="dp-price-library-option" title="${app.escapeHtml(library.name)}">
- <input type="checkbox" class="dp-price-library-export" value="${app.escapeHtml(library.id)}" checked>
+ <input type="checkbox" class="dp-price-library-export" value="${app.escapeHtml(library.id)}" ${!selected || selected.has(library.id) ? 'checked' : ''}>
  <span>${app.escapeHtml(library.name)}（${library.items.length}条）</span>
  </label>`).join('') || '<div class="dp-price-library-empty">暂无可导出的价格库</div>';
+ }
+
+ renderExportModules() {
+ const app = this.app;
+ const libraryOptions = this.exportLibraryOptions();
  app.setRenderedHtml(app.el.dpExportModules, this.getModuleConfigs().map(config => {
  const main = `<label class="dp-module-item">
  <input type="checkbox" class="dp-module-toggle" value="${app.escapeHtml(config.id)}" ${config.defaultSelected ? 'checked' : ''}>
@@ -76,6 +82,20 @@ window.DataPortabilityFeature = class {
  if (config.id !== 'priceLibraries') return `<div class="dp-module-block">${main}</div>`;
  return `<div class="dp-module-block dp-module-block--price">${main}<div class="dp-price-library-options">${libraryOptions}</div></div>`;
  }).join(''));
+ this.syncExportPriceLibraryAvailability();
+ }
+
+ // 默认全选时跟随新库；手动选择过部分库时不能擅自扩大用户的导出范围。
+ refreshExportAfterChange(keys, priceData) {
+ this.setExportText('');
+ if (!keys.includes('priceLibraries')) return;
+ const root = this.app.el.dpExportModules;
+ const list = root?.querySelector('.dp-price-library-options');
+ if (!list) return;
+ const ids = new Set(this.getSelectedExportPriceLibraryIds());
+ const all = ids.size === list.querySelectorAll('.dp-price-library-export').length;
+ this.app.setRenderedHtml(list, this.exportLibraryOptions(all ? null : ids, priceData));
+ if (!list.querySelector(':checked')) root.querySelector('[value="priceLibraries"]').checked = false;
  this.syncExportPriceLibraryAvailability();
  }
 
@@ -102,8 +122,15 @@ window.DataPortabilityFeature = class {
  this.switchDpTab(btn.dataset.tab);
  });
  [el.dpImportMerge, el.dpImportOverwrite].forEach(input => this._eventScope.on(input, 'change', () => {
+ this.clearImportResult();
  if (this.lastImport) this.renderPreview(this.lastImport);
  }));
+ this._eventScope.on(el.dpPreview, 'click', event => {
+ if (!event.target.closest('.dp-go-export')) return;
+ this.switchDpTab('export');
+ el.dpTabs.closest('.sheet-body').scrollTop = 0;
+ el.dpTabs.querySelector('[data-tab="export"]').focus({preventScroll:true});
+ });
  this._eventScope.on(el.dpExportModules, 'change', event => this.handleExportSelectionChange(event));
  this._eventScope.on(el.dpPreview, 'change', event => this.handleImportPriceSelectionChange(event));
  return true;
@@ -120,6 +147,7 @@ window.DataPortabilityFeature = class {
  }
 
  handleExportSelectionChange(event) {
+ this.setExportText('');
  const target = event.target;
  if (target?.classList.contains('dp-module-toggle') && target.value === 'priceLibraries') this.syncExportPriceLibraryAvailability();
  if (!target?.classList.contains('dp-price-library-export')) return;
@@ -134,6 +162,14 @@ window.DataPortabilityFeature = class {
  if (!target?.classList.contains('dp-import-price-library')) return;
  if (target.checked) this.importPriceLibraryIds.add(target.value);
  else this.importPriceLibraryIds.delete(target.value);
+ if (this._completedImport) {
+ // 保留当前选择和键盘焦点，恢复真实的待导入预览。
+ this.clearImportResult();
+ this.renderPreview(this.lastImport);
+ const next = Array.from(this.app.el.dpPreview.querySelectorAll('.dp-import-price-library')).find(input => input.value === target.value);
+ next?.focus({preventScroll:true});
+ return;
+ }
  this.updateImportApplyState(this.lastImport);
  }
 
@@ -150,6 +186,7 @@ window.DataPortabilityFeature = class {
 
  open() {
  this.cancelFileRead();
+ this.setExportText('');
  this.renderExportModules();
  this.updateShareButtonState();
  this.resetPreview();
@@ -335,6 +372,7 @@ window.DataPortabilityFeature = class {
  delete migrated.modules.priceMemory;
  }
  if (migrated.modules?.history) migrated.modules.history = this.normalizeHistory(migrated.modules.history);
+ if (!this.getModuleConfigs().some(({id}) => migrated.modules[id] != null)) throw new Error('备份中没有可导入的数据模块');
  migrated.schemaVersion = this.schemaVersion;
  migrated.moduleVersions = this.buildModuleVersions(migrated.modules);
  delete migrated.moduleVersions.priceMemory;
@@ -660,7 +698,7 @@ window.DataPortabilityFeature = class {
  }
 
  getImportCapacityStatus(backup, mode = this.getImportMode(), incoming = this.getIncomingPriceLibraries(backup), currentData = this.getCurrentPriceLibrariesData()) {
- const otherModuleCount = Object.keys(backup?.modules || {}).filter(id => id !== 'priceLibraries').length;
+ const otherModuleCount = this.getModuleConfigs().filter(({id}) => id !== 'priceLibraries' && backup?.modules?.[id] != null).length;
  const store = this.app.priceLibraryStore;
  const currentLibraries = currentData.libraries;
  const current = currentLibraries.length;
@@ -694,14 +732,84 @@ window.DataPortabilityFeature = class {
  };
  }
 
- renderPreview(backup, mode = this.getImportMode()) {
+ // 成功是这份预览的状态。只让高亮淡出，不能到时重新开放相同导入，覆盖撤销快照。
+ clearImportResult() {
+ clearTimeout(this._resultTimer);
+ this._resultTimer = null;
+ // 放弃本次结果时，仅关闭对应的提示，不能盖掉之后的存储告警。
+ this._dismissResultToast?.();
+ this._dismissResultToast = null;
+ this._completedImport = null;
+ const {dpApplyImportBtn:apply, dpUndoImportBtn:undo} = this.app.el;
+ if (apply?.dataset.result) {
+ delete apply.dataset.result;
+ apply.textContent = '确认导入';
+ }
+ if (undo?.dataset.result) {
+ delete undo.dataset.result;
+ this.refreshUndoAvailability();
+ }
+ }
+
+ finishImportChange(snapshot, mode = null) {
+ const undone = !mode;
+ const limited = storage.hasDegradedWrite(snapshot.keys);
+ if (!undone) this._completedImport = {backup:this.lastImport, limited};
+ // 同一批写入只读取一份当前库快照，供导出列表和结果区共同使用。
+ const priceData = snapshot.keys.includes('priceLibraries') ? this.getCurrentPriceLibrariesData() : undefined;
+ this.refreshExportAfterChange(snapshot.keys, priceData);
+ if (this.lastImport) this.renderPreview(this.lastImport, this.getImportMode(), priceData);
+ this.app.memoryPanelFeature.refreshStorageHealth();
+ const {dpApplyImportBtn:apply, dpUndoImportBtn:undo} = this.app.el;
+ const btn = undone ? undo : apply;
+ btn.disabled = true;
+ if (this.app._dataPortabilityOpen) btn.scrollIntoView({block:'nearest',behavior:'instant'});
+ if (limited) {
+ btn.dataset.result = 'limited';
+ btn.textContent = '保存受限';
+ this.app.showInfo('本机保存受限，刷新后可能丢失，请及时导出');
+ return;
+ }
+ const message = undone ? '已撤销本次导入' : mode === 'overwrite' ? '覆盖导入完成' : '合并导入完成';
+ if (this.app.showSuccess(message)) this._dismissResultToast = this.app._activeToast?.dismiss;
+ btn.dataset.result = 'success';
+ btn.innerHTML = '<svg class="di" aria-hidden="true"><use href="#di-check"></use></svg>';
+ btn.append(undone ? '已撤销' : '导入成功');
+ this._resultTimer = setTimeout(() => {
+ this._resultTimer = null;
+ this._dismissResultToast = null;
+ if (undone) {
+ delete undo.dataset.result;
+ this.refreshUndoAvailability();
+ } else {
+ apply.dataset.result = 'done';
+ apply.lastChild.textContent = '已导入';
+ }
+ }, MESSAGE_DURATION_MS);
+ }
+
+ importReceipt(backup, mode, selected, detail = '') {
+ const action = mode === 'overwrite' ? '覆盖' : '合并';
+ const others = this.getModuleConfigs().filter(({id}) => id !== 'priceLibraries' && backup.modules[id] != null);
+ const count = others.length + (selected ? 1 : 0);
+ const scope = count > 1 ? ' ' + count + ' 类数据' : selected ? ' ' + selected + ' 个价格库' : others[0]?.label || '数据';
+ const skipped = backup.modules.priceLibraries && !selected ? '，已跳过价格库' : '';
+ const limited = this._completedImport.limited;
+ const summary = limited ? '刷新后可能丢失，请及时导出' : '已' + action + scope + skipped;
+ return `<div class="dp-receipt${limited ? ' limited' : ''}"><div>${summary}${detail}</div>
+ <button type="button" class="dp-go-export" aria-label="去导出备份">去导出<svg class="di" aria-hidden="true"><use href="#di-arrow"></use></svg></button></div>`;
+ }
+
+ renderPreview(backup, mode = this.getImportMode(), currentData = this.getCurrentPriceLibrariesData()) {
  if (this._lastRenderedImport === backup) this.syncImportPriceSelectionFromDom();
  else this._lastRenderedImport = backup;
  const modules = backup.modules || {};
+ const done = this._completedImport?.backup === backup;
  // 复用本轮校验结果。用户勾选变化与最终执行导入仍重新检查。
  const incoming = this.getIncomingPriceLibraries(backup);
- const currentData = this.getCurrentPriceLibrariesData();
- const rows = Object.keys(modules).map(id => {
+ const ids = Object.keys(modules);
+ const single = done && !incoming && ids.length === 1;
+ const rows = ids.map(id => {
  if (id === 'priceLibraries') {
  const options = incoming.libraries.map(library => `
  <label class="dp-import-price-option" title="${this.app.escapeHtml(library.name)}">
@@ -709,19 +817,24 @@ window.DataPortabilityFeature = class {
  <span>${this.app.escapeHtml(library.name)}（${library.items.length}条）</span>
  </label>`).join('');
  return `<li>价格库：备份 ${incoming.libraries.length} 库 / 当前 ${this.countModule(id, currentData)} 库
- <div class="dp-import-price-block"><div class="dp-import-price-title">选择要导入的价格库</div><div class="dp-import-price-options">${options}</div></div></li>`;
+ <div class="dp-import-price-block"><div class="dp-import-price-title">${done ? '本次选择的价格库' : '选择要导入的价格库'}</div><div class="dp-import-price-options">${options}</div></div></li>`;
  }
  const incomingCount = this.countModule(id, modules[id]);
  const current = this.getCurrentModuleCount(id);
+ if (single) return `<div class="dp-receipt-count">备份 ${incomingCount} 条 · 当前 ${current} 条</div>`;
  const action = mode === 'overwrite' ? '覆盖' : '合并';
- return `<li>${this.app.escapeHtml(this.getModuleLabel(id))}：备份 ${incomingCount} 条 / 当前 ${current} 条 / ${action}</li>`;
+ return `<li>${this.app.escapeHtml(this.getModuleLabel(id))}：备份 ${incomingCount} 条 / 当前 ${current} 条${done ? '' : ' / ' + action}</li>`;
  }).join('');
  const exportedAt = backup.exportedAt ? new Date(backup.exportedAt).toLocaleString() : '未知';
  const warning = mode === 'overwrite' ? '<div class="dp-warning">覆盖导入会替换备份中包含模块的当前数据；价格库只使用上方勾选的库。</div>' : '';
  const capacity = this.getImportCapacityStatus(backup, mode, incoming, currentData);
  const capacityHtml = capacity.text ? `<div class="dp-capacity-note${capacity.ok ? '' : ' error'}">${this.app.escapeHtml(capacity.text)}</div>` : '';
- this.app.setRenderedHtml(this.app.el.dpPreview, `识别到备份：${this.app.escapeHtml(exportedAt)}<ul>${rows}</ul>${capacityHtml}${warning}`);
- this.updateImportApplyState(backup, mode, capacity);
+ const title = backup.exportedAt ? `识别到备份：${this.app.escapeHtml(exportedAt)}` : '备份预览';
+ const list = single ? '' : `<ul>${rows}</ul>`;
+ this.app.setRenderedHtml(this.app.el.dpPreview, done
+ ? list + this.importReceipt(backup, mode, capacity.selected, single ? rows : '')
+ : title + list + capacityHtml + warning);
+ return this.updateImportApplyState(backup, mode, capacity);
  }
 
  updateImportApplyState(backup = this.lastImport, mode = this.getImportMode(), checked = null) {
@@ -731,7 +844,7 @@ window.DataPortabilityFeature = class {
  return false;
  }
  const capacity = checked || this.getImportCapacityStatus(backup, mode);
- this.app.el.dpApplyImportBtn.disabled = !capacity.ok;
+ this.app.el.dpApplyImportBtn.disabled = this._completedImport?.backup === backup || !capacity.ok;
  const note = this.app.el.dpPreview?.querySelector('.dp-capacity-note');
  if (note && capacity.text) {
  note.textContent = capacity.text;
@@ -741,6 +854,7 @@ window.DataPortabilityFeature = class {
  }
 
  resetPreview() {
+ this.clearImportResult();
  clearTimeout(this._importInputDebounceTimer);
  this._importInputDebounceTimer = null;
  this.lastImport = null;
@@ -856,6 +970,8 @@ window.DataPortabilityFeature = class {
  const text = JSON.stringify(data, null, 2);
  if (this.app.el.dpImportText) this.app.el.dpImportText.value = text;
  this.closeClubSelect();
+ this.cancelFileRead();
+ this.resetPreview();
  this.parseImport();
  } catch (error) {
  if (request !== this._clubRequest) return;
@@ -869,18 +985,18 @@ window.DataPortabilityFeature = class {
  const backup = this.parseBackupText(this.readImportText());
  this.lastImport = backup;
  this.initializeImportPriceSelection(backup);
- this.renderPreview(backup);
- const ready = this.updateImportApplyState(backup);
+ const ready = this.renderPreview(backup);
  if (silent) return;
- if (ready) this.app.showSuccess('备份解析成功');
+ if (ready) this.app.showInfo('预览已就绪，请确认导入');
  else this.app.showInfo('备份已解析，请调整价格库选择后再导入');
  } catch (error) {
  this.lastImport = null;
  this.importPriceLibraryIds.clear();
  this._lastRenderedImport = null;
  if (this.app.el.dpApplyImportBtn) this.app.el.dpApplyImportBtn.disabled = true;
- if (silent && this.app.el.dpPreview) this.app.el.dpPreview.textContent = error.message || '备份解析失败';
- else this.app.showError(error.message || '备份解析失败');
+ const reason = error instanceof SyntaxError ? '备份内容不是完整的 JSON，请检查后重新粘贴或选取文件' : error.message || '备份解析失败';
+ if (this.app.el.dpPreview) this.app.el.dpPreview.textContent = reason;
+ if (!silent) this.app.showError(reason);
  }
  }
 
@@ -1226,7 +1342,7 @@ window.DataPortabilityFeature = class {
  }
 
  async applyImport() {
- if (this._applyImportPending) return;
+ if (this._applyImportPending || this._completedImport?.backup === this.lastImport) return;
  this._applyImportPending = true;
  try {
  if (!this.lastImport) {
@@ -1234,23 +1350,27 @@ window.DataPortabilityFeature = class {
  this.initializeImportPriceSelection(this.lastImport);
  }
  this.syncImportPriceSelectionFromDom();
+ const backup = this.lastImport;
  const mode = this.getImportMode();
- const capacity = this.getImportCapacityStatus(this.lastImport, mode);
+ const capacity = this.getImportCapacityStatus(backup, mode);
  if (!capacity.ok) throw new Error(capacity.text || '价格库选择不符合导入条件');
  if (mode === 'overwrite') {
  const confirmed = await this.app.showConfirm('覆盖导入会先替换备份中包含模块的当前数据。本次页面内可撤销一次，是否继续？');
- if (!confirmed) return;
+ if (!confirmed || this.lastImport !== backup || this.getImportMode() !== mode) return;
  }
- const modules = this.lastImport.modules || {};
+ const modules = { ...backup.modules };
+ // 被跳过的价格库不参与写入、刷新或撤销。
+ if (!capacity.selected) delete modules.priceLibraries;
  if (modules.priceLibraries && this.app.el.priceMemPanel?.querySelector('[data-dirty="1"]')) {
    return this.app.showInfo('请先保存或取消未完成的单价编辑');
  }
  if ((modules.lockedFields || modules.history || modules.modeRatios || modules.priceLibraries) && this.app.historyFeature.editSession && !this.app.historyFeature.editSession.saved) {
    return this.app.showInfo('请先完成当前旧单编辑，再导入影响订单的数据');
  }
+ this.clearImportResult();
  this.captureUndoSnapshot(modules);
  try {
- this.applyBackup(this.lastImport, mode);
+ this.applyBackup({ ...backup, modules }, mode);
  this.undoSnapshot.after = this.undoFingerprint(this.undoSnapshot.keys);
  this.undoSnapshot.appliedDraft = this.lockDraft(this.undoSnapshot.keys);
  } catch (error) {
@@ -1260,8 +1380,7 @@ window.DataPortabilityFeature = class {
    ? '，已自动恢复导入前数据'
    : '，恢复失败，可能残留部分导入数据。请暂停录单，核对本机记录与原备份'));
  }
- this.renderPreview(this.lastImport, mode);
- this.app.showSuccess(mode === 'overwrite' ? '覆盖导入完成' : '合并导入完成');
+ this.finishImportChange(this.undoSnapshot, mode);
  } catch (error) {
  this.app.handleError('dataImport', error, error.message || '导入失败，请检查备份内容');
  } finally {
@@ -1303,12 +1422,15 @@ window.DataPortabilityFeature = class {
    return false;
  }
  const beforeUndo = { keys:snapshot.keys, ...this.snapshotValues(snapshot.keys), draft:this.lockDraft(snapshot.keys) };
+ this.clearImportResult();
  if (!this.restoreImportSnapshot(snapshot)) {
    const back = this.restoreImportSnapshot(beforeUndo);
+   this.refreshExportAfterChange(snapshot.keys);
+   if (this.lastImport) this.renderPreview(this.lastImport);
    this.app.showError(back ? '撤销写入失败，已恢复到撤销前' : '撤销与恢复均失败，请暂停录单并核对原备份');
    return false;
  }
- this.app.showSuccess('已撤销本次导入');
+ this.finishImportChange(snapshot);
  return true;
  }
  }

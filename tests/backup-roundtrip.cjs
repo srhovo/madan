@@ -45,7 +45,33 @@ async function run(){
  assert.deepEqual(copy(dp.buildOverwrittenPriceLibraries(legacy,legacy.libraries).mergedLibraryIds),['A']);
  app.priceLibraries=store.normalizeData({...app.priceLibraries,mergedLibraryIds:['B']});
  assert.deepEqual(copy(dp.buildMergedPriceLibraries(restored,restored.libraries).mergedLibraryIds),['B']);
+
+ // 用户只想导出 B 和历史，导入新库或撤销时不能偷偷勾选其他库或改回默认模块。
+ const {dpExportModules:root,dpImportText:inputText,dpPreview:preview,dpApplyImportBtn:apply}=app.el;
+ dp.renderExportModules();
+ root.querySelector('[value="history"]').click();
+ root.querySelector('[value="A"]').click();
+ root.querySelector('[value="C"]').click();
+ app.el.dpImportMerge.checked=true;
+ const addition={priceLibraries:{libraries:[{...libs[0],id:'D',name:'冬日库'}]},bossMemory:[{name:'冬雪'}]};
+ inputText.value=JSON.stringify({modules:addition});
+ dp.parseImport({silent:true});
+ await dp.applyImport();
+ assert.equal(root.querySelectorAll('.dp-price-library-export').length,4);
+ assert.ok(dp.buildBackup().modules.history);
+ assert.deepEqual(copy(dp.getSelectedExportPriceLibraryIds()),['B']);
+ assert.equal(await dp.undoImport(),true);
+ assert.equal(root.querySelectorAll('.dp-price-library-export').length,3);
+ assert.deepEqual(copy(dp.getSelectedExportPriceLibraryIds()),['B']);
+ preview.querySelector('.dp-import-price-library').click();
+ assert.equal(apply.disabled,false);
+ await dp.applyImport();
+ assert.match(preview.textContent,/已跳过价格库/);
+ assert.equal(dp.undoSnapshot.keys.includes('priceLibraries'),false);
+ assert.deepEqual(copy(app.priceLibraries.libraries.map(l=>l.id)),ids);
+ assert.equal(await dp.undoImport(),true);
+ assert.throws(()=>dp.parseBackupText('{"modules":{"other":[]}}'),/没有可导入/);
  assert.deepEqual(errors,[]);
- console.log('PASS 撤销恢复锁定前的草稿、保护后续输入、过期失效、全选与部分价格库覆盖、兼容旧备份、保留合并查价范围');
+ console.log('PASS 撤销恢复草稿、过期失效、部分覆盖、兼容旧备份、合并查价、保留导出勾选和跳过未选库');
 }
 run().catch(e=>{console.error(e);process.exitCode=1}).finally(close);

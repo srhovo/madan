@@ -186,6 +186,109 @@ async function pendingImport(){
  await reload();assert.deepEqual(await page.evaluate(()=>orderCalculator.bossMemory.map(b=>b.name)),['新草稿']);
  console.log('PASS 关闭后无迟到提示，重开可解析，读取文件期间手填优先，合并导入重启保留');
 }
+async function importFeedback(){
+ await start(html,320,568);await data();
+ const apply=id('dpApplyImportBtn'),undo=id('dpUndoImportBtn');
+ const draft=JSON.stringify({modules:{bossMemory:[{name:'小鱼'}]}});
+ await id('dpImportText').fill(draft);await el('#dpApplyImportBtn:enabled').waitFor();
+ assert.match(await text('successMessage'),/预览已就绪/);
+ assert.equal(await apply.textContent(),'确认导入');
+ await apply.scrollIntoViewIfNeeded();
+ const before=await apply.boundingBox();
+ await apply.tap();
+ assert.equal(await apply.textContent(),'导入成功');
+ assert.equal(await apply.isDisabled(),true);
+ assert.equal(await apply.locator('svg use').getAttribute('href'),'#di-check');
+ assert.equal(await undo.isEnabled(),true);
+ assert.match(await text('dpPreview'),/已合并老板记忆库/);
+ assert.match(await text('successMessage'),/合并导入完成/);
+ const after=await apply.boundingBox();
+ assert.ok(Math.abs(after.y-before.y)<2 && after.y+after.height<=568,'按钮应在原位且完整可见');
+ // 点击事件与直接调用都不能重复写入，也不能用导入后的数据覆盖原始快照。
+ await page.evaluate(async()=>{
+   const dp=orderCalculator.dataPortabilityFeature;
+   window.beforeRepeat=dp.undoSnapshot;
+   orderCalculator.el.dpApplyImportBtn.click();
+   await dp.applyImport();
+ });
+ await wait(()=>document.querySelector('#dpApplyImportBtn').textContent==='已导入');
+ assert.ok(await id('successMessage').evaluate(n=>!n.classList.contains('show')));
+ assert.equal(await apply.isDisabled(),true);
+ assert.ok(await page.evaluate(()=>window.beforeRepeat===orderCalculator.dataPortabilityFeature.undoSnapshot));
+ await undo.tap();await tap('confirmYes');
+ assert.equal(await undo.textContent(),'已撤销');
+ assert.equal(await apply.textContent(),'确认导入');
+ assert.equal(await apply.isEnabled(),true);
+ assert.match(await text('dpPreview'),/当前 0 条/);
+ assert.deepEqual(await page.evaluate(()=>orderCalculator.bossMemory),[]);
+ await apply.tap();await tap('dpImportOverwrite');
+ assert.equal(await apply.textContent(),'确认导入');
+ assert.equal(await el('.dp-receipt').count(),0);
+ assert.equal(await id('successMessage').evaluate(n=>n.classList.contains('show')),false);
+ await apply.tap();await tap('confirmNo');
+ assert.equal(await apply.isEnabled(),true);
+ await tap('dpImportMerge');await apply.tap();
+ await id('dpImportText').fill('{broken}');
+ await wait(()=>document.querySelector('#successMessage').classList.contains('error'));
+ assert.equal(await apply.isDisabled(),true);
+ assert.equal(await apply.textContent(),'确认导入');
+ assert.equal(await el('.dp-receipt').count(),0);
+ await id('dpImportText').fill(draft);await el('#dpApplyImportBtn:enabled').waitFor();
+ await apply.tap();await tap('sheetBack');await tap('dataPortabilityBtn');
+ await el('#dpApplyImportBtn:enabled').waitFor();
+ await page.waitForTimeout(3100);
+ assert.equal(await apply.textContent(),'确认导入');
+ assert.equal(await el('.dp-receipt').count(),0);
+ await apply.tap();
+ await page.evaluate(()=>orderCalculator.showError('保留提示'));
+ await tap('dpImportOverwrite');
+ assert.equal(await text('successMessage'),'保留提示');
+ assert.ok(await id('successMessage').evaluate(n=>n.classList.contains('show')));
+ console.log('PASS 320 像素回执、延时淡出、连点保护、撤销回填、模式切换、取消覆盖、坏草稿及返回清理');
+}
+async function exportAfterImport(){
+ await start(html,390,734);await data();
+ const tab=key=>click('#dpTabs [data-tab="'+key+'"]');
+ const names=()=>page.evaluate(()=>orderCalculator.priceLibraries.libraries.map(x=>x.name));
+ const download=async expected=>{
+   const result=page.waitForEvent('download');
+   await tap('dpExportBtn');
+   const raw=fs.readFileSync(await (await result).path(),'utf8');
+   const backup=JSON.parse(raw);
+   assert.ok(await page.evaluate(b=>orderCalculator.dataPortabilityFeature.verifyIntegrity(b),backup));
+   assert.deepEqual(backup.modules.priceLibraries.libraries.map(x=>x.name),expected);
+   assert.equal(await read('dpExportText'),raw);
+   assert.equal(await page.evaluate(()=>window.copies.at(-1)),raw);
+ };
+ const initial=await names();
+ const priceLibraries={activeLibraryId:'w',libraries:[{name:'冬日价格表',id:'w',items:[{serviceType:'星耀',unitPrice:18,settleType:'round'}]}]};
+ const draft=JSON.stringify({modules:{priceLibraries}});
+ await id('dpImportText').fill(draft);await el('#dpApplyImportBtn:enabled').waitFor();
+ await tap('dpApplyImportBtn');
+ assert.doesNotMatch(await text('dpPreview'),/将新增|将直接合并|将用选中/);
+ assert.match(await text('dpPreview'),/已合并 1 个价格库/);
+ await click('.dp-go-export');
+ assert.equal(await page.evaluate(()=>document.activeElement.dataset.tab),'export');
+ assert.equal(await page.evaluate(()=>window.copies.length),0);
+ assert.equal(await id('dpExportText').isVisible(),false);
+ await download([...initial,'冬日价格表']);
+ await tab('import');
+ await tap('dpUndoImportBtn');await tap('confirmYes');
+ assert.deepEqual(await names(),initial);
+ await tab('export');assert.equal(await read('dpExportText'),'');
+ await download(initial);
+ await tab('import');await tap('dpImportOverwrite');await tap('dpApplyImportBtn');await tap('confirmYes');
+ assert.match(await text('dpPreview'),/已覆盖 1 个价格库/);
+ assert.doesNotMatch(await text('dpPreview'),/会替换|将用选中/);
+ await tab('export');await download(['冬日价格表']);
+ await tab('import');await el('.dp-import-price-library').uncheck();
+ assert.equal(await id('dpApplyImportBtn').isDisabled(),true);
+ assert.equal(await text('dpApplyImportBtn'),'确认导入');
+ assert.match(await text('dpPreview'),/请至少选择一个价格库/);
+ await el('.dp-import-price-library').check();
+ assert.equal(await id('dpApplyImportBtn').isEnabled(),true);
+ console.log('PASS 导入后立即去导出、未自动复制、合并及覆盖的真实文件、撤销后导出、选择变更和校验');
+}
 async function history(){
  await start(html,360,690);
  await tap('manageBtn');await tap('goWechat');await click('input[name="wechatMode"][value="stay"]');
@@ -327,7 +430,7 @@ async function tabs(){
 (async()=>{
  browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined});
  try{
-   for(const test of [upgrade,exportAll,restore,pendingImport,history,libraries,landscape,external,tabs]){
+   for(const test of [upgrade,exportAll,restore,pendingImport,importFeedback,exportAfterImport,history,libraries,landscape,external,tabs]){
      if(process.env.CASE && !process.env.CASE.split(',').includes(test.name)) continue;
      try{await test()}catch(error){
        console.error(test.name, String(error.stack).slice(0,700));

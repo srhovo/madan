@@ -32,13 +32,30 @@ async function main(){
   await dp.applyImport();
   assert.equal(fail,false);assert.deepEqual(state(),before);
   assert.match(failures.pop()[1],/已自动恢复/);
+  assert.equal(a.el.dpApplyImportBtn.disabled,false);
+  assert.equal(a.el.dpApplyImportBtn.textContent,'确认导入');
+  assert.equal(a.el.dpPreview.querySelector('.dp-receipt'),null);
   await dp.applyImport();
   assert.equal(a.bossMemory[0].name,'导入后');
   assert.equal(disk.get('history',[]).length,1);
   assert.equal(await dp.undoImport(),true);
   assert.deepEqual(state(),before);
  }
+ // 一个模块只有内存副本，随后另一个模块写入正常，不能用最后一次写入宣布全部成功。
+ disk.set=original;
+ for(const store of disk.storages){
+  if(store.type==='memory')continue;
+  const set=store.set.bind(store);
+  store.set=(key,value)=>key.endsWith('_bossMemory')?false:set(key,value);
+ }
+ await dp.applyImport();
+ assert.equal(disk.hasDegradedWrite(['bossMemory']),true);
+ assert.equal(disk.hasDegradedWrite(['history']),false);
+ assert.equal(a.el.dpApplyImportBtn.textContent,'保存受限');
+ assert.equal(a.el.dpApplyImportBtn.querySelector('svg'),null);
+ assert.match(a.el.dpPreview.textContent,/刷新后可能丢失/);
+ assert.ok(a.el.dpPreview.querySelector('.dp-go-export'));
  assert.deepEqual(failures,[]);assert.deepEqual(errors,[]);
- console.log('PASS 旧备份转换、缺字段、首次与后续拒写、内存与存储恢复、重试及撤销');
+ console.log('PASS 旧备份转换、缺字段、拒写恢复与重试、撤销、部分临时保存不报成功');
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(close);
