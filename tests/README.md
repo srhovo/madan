@@ -327,6 +327,26 @@ run-all.sh。放到子目录里是为了让"已退役"这件事从路径上一�
 - 自动弹窗以当前提取结果的复核理由为准。新名字不会单独触发弹窗。只在确认时写入明确选择的行。测试中的旧接口对照不代替实际交互测试。
 - `CHROME_PATH=/path/to/chromium node tests/name-visual.cjs /path/to/baseline.html` 分别对比 320、390、768 像素宽度下输入总价后的主页面及取消复核、按原结果应用后的主页面，同时检查名单、底栏总价与报单。两份 HTML 在同一 Chromium 进程使用相同视口、字体和渲染设置，排除本次有意更改的弹窗。
 
+### 首屏测速
+
+在仓库根目录运行。基线可从旧版 Git 提交中单独导出。默认使用本地 Chromium 和 390 × 844 触屏视口。每次导航使用干净的浏览器上下文，浏览器进程复用，回环 HTTP 传输 gzip 页面，不使用响应缓存，拦截外部请求。每版预热 3 次，随后交替运行并输出 P50、P90（毫秒）。测速时请单独运行，不在 CI 中按耗时判定通过。
+
+```bash
+node tests/startup.cjs /path/to/previous.html index.html 30
+CPU=2 MBPS=4 OUT=/tmp/madan-empty.json node tests/startup.cjs /path/to/previous.html index.html 30
+CPU=2 FROM_FILE=1 node tests/startup.cjs /path/to/previous.html index.html 30
+CPU=2 ITEMS=240 node tests/startup.cjs /path/to/previous.html index.html 30
+ITEMS=80 LIBRARIES=3 TEST_BROWSER=webkit node tests/startup.cjs /path/to/previous.html index.html 30
+```
+
+- `FROM_FILE=1` 直接打开独立的本地 HTML，适合检查空库离线启动。所有外部 HTTP 请求均拦截，不含原生进程和 WebView 容器启动时间。
+- `CPU` 为处理器降速倍数。`MBPS` 非零时限制下载带宽并设置 60 毫秒延迟。两种限速仅支持 Chromium，默认均不限速。
+- `ITEMS` 为每库项目数，默认空库。设置后用旧版生成同一份测试数据，在导航前写入价格库、老板记录和 10 条历史。`LIBRARIES` 默认 1。`TEST_BROWSER` 可选 chromium、webkit、firefox。Firefox 仅使用窄视口和触控，不启用移动端模拟。
+- 可指定 `CHROME_PATH`、`WEBKIT_PATH` 或 `FIREFOX_PATH`。可选的 `OUT` 写出设置及全部测量样本，请指定已存在的目录。
+- `responseEnd` 和 `fcp` 分别从导航起点量到接收完成和首次内容绘制。`ready` 量到应用完成初始化、动态单价框已挂载。`init` 是从 DOM 可交互到这一步的时间。
+- `field` 量到初始化后第二次动画帧回调，核对总价框位于视口内且可编辑。这给浏览器留出一次绘制机会，不能代替实机触摸测量。
+- `preview` 从派发金额输入到页面自行更新底栏合计。`search` 是紧接着第一次调用项目联想的同步耗时。每次都校验金额、载入的库及条目数和查询能否命中。
+
 ### 昵称、性能和跨版本验证
 
 统一入口 `bash tests/run-all.sh --fast` 包含下列确定性检查，可用 `--only=名称` 单独运行。
@@ -337,6 +357,8 @@ run-all.sh。放到子目录里是为了让"已退役"这件事从路径上一�
 | duration | 时长输入、跨日、结算档位、同值格式单选、错误拦截及回填 |
 | nickname | 三种锁定字段的空值、数字、旧存储、Cookie 兜底及备份 |
 | namepure | 姓名纯逻辑，默认用独立的顺序查找实现作为对照 |
+| pinyin | 从源表生成内联表，核对每个码位的全拼、首字母和空位。跨版本脚本还会比对旧版 |
+| startup | 首屏布局和即时输入、空闲任务中断、启动工作量、失败回滚、重试与迁移 |
 | priceindex | 查价、切库、来源、可变对象、搜索缓存和工作量。无基线时做同版回归 |
 | workload | 短查询、价格变化与候选一致性、归一化次数、拼音复用、历史分页、加价、复制重试、清空及回填 |
 | workloadimport | 旧备份、首次或后续拒写时的回滚、重试与撤销 |
@@ -351,6 +373,7 @@ node tests/duration-touch.cjs
 node tests/name-touch.cjs
 node tests/name-visual.cjs /path/to/previous.html
 node tests/workload-visual.cjs /path/to/previous.html
+node tests/startup-visual.cjs /path/to/previous.html
 node tests/workload-bench.cjs /path/to/previous.html index.html
 node tests/workload-bench.cjs /path/to/previous.html index.html --queries
 ```

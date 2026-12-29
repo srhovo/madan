@@ -17,6 +17,8 @@ async function setup(browser,file){
  await page.route('**/*',r=>{
   const url=r.request().url();
   if(url===root)return r.fulfill({body:html,contentType:'text/html; charset=utf-8'});
+  if(url==='https://madan.pages.dev/apple-touch-icon.png' && r.request().resourceType()==='image' && r.request().method()==='GET')
+    return r.fulfill({path:'apple-touch-icon.png',contentType:'image/png'});
   if(url.startsWith('blob:'))return r.continue();
   if(url==='https://madan.pages.dev/api/track')return r.fulfill({status:204,headers:{'access-control-allow-origin':'*'}});
   traffic.push(url);
@@ -34,7 +36,7 @@ async function setup(browser,file){
 }
 async function simulation(browser){
  const p=await setup(browser);
- await p.evaluate(()=>{
+ await p.evaluate(videoUrls=>{
   const v=document.querySelector('#tutorialVideoPlayer');
   window.media={pos:0,rate:1,paused:true,broken:false,tries:[],probes:0,cancelled:false};
   const m=window.media;
@@ -50,13 +52,16 @@ async function simulation(browser){
   v.play=async()=>{m.paused=false;emit('play');emit('waiting')};
   const old=window.setTimeout;
   window.setTimeout=(fn,t,...rest)=>old(fn,(t===2400||t===3000)?360:t,...rest);
+  // 启动统计可能恰好发生在播放期间。仅对视频试读计数，其他请求交给隔离路由。
+  const fetchRequest=window.fetch.bind(window);
   window.fetch=async(url,opts)=>{
+    if(!videoUrls.includes(url))return fetchRequest(url,opts);
     m.probes++;m.target=url;m.range=opts.headers.Range;
     if(m.wait)return new Promise((resolve,reject)=>opts.signal.addEventListener('abort',()=>{m.cancelled=true;reject(new Error('cancelled'))},{once:true}));
     const body=new Uint8Array(1024);body.set([102,116,121,112],4);
     return new Response(body,{status:m.invalid?200:206,headers:{'content-type':'video/mp4'}});
   };
- });
+ },[primary,mirror]);
  const open=()=>p.click('#tutorialVideoBtn');
  await open();
  await p.evaluate(()=>{emit('playing');media.pos=89;media.rate=1.5;bad();emit('loadedmetadata');emit('playing')});

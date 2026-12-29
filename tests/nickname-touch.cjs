@@ -31,49 +31,63 @@ async function test(browser,width,height,android) {
   };
   const geometry = id=>at('.field-'+id).evaluate(el=>{
     const bounds=selector=>el.querySelector(selector).getBoundingClientRect();
-    const b=el.getBoundingClientRect(),field=bounds('input'),clear=bounds('.name-clear'),lock=bounds('.lock-btn');
-    return {width:field.width,clear:clear.width,lock:lock.width,top:field.top-b.top,
-      inset:b.right-clear.right,full:b.right-field.right,gap:clear.left-field.right,
-      overflow:el.scrollWidth-el.clientWidth};
+    const row=el.getBoundingClientRect(),field=bounds('input'),clear=bounds('.name-clear'),lock=bounds('.lock-btn');
+    return {width:field.width,clear:clear.width,lock:[lock.x-row.x,lock.y-row.y,lock.width,lock.height],
+      top:field.top-row.top,overflow:el.scrollWidth-el.clientWidth};
   });
+  const check=async(id,locked,position)=>{
+    const sel='.field-'+id;
+    // 等输入、失焦和清空按钮的下一帧刷新完成，再比较稳定位置。
+    await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    const g=await geometry(id);
+    assert.ok(g.width>0 && g.overflow<2,JSON.stringify({id,g}));
+    assert.deepEqual(g.lock.slice(2),[44,44]);
+    if(position)assert.deepEqual(g.lock,position,id+' 的锁定按钮移动');
+    assert.equal(await at(sel+' .lock-btn').getAttribute('aria-pressed'),String(locked));
+    assert.equal(await at(sel+' .name-clear').textContent(),locked?'还原':'清空');
+    return g;
+  };
   try{
     await p.goto('https://sample.invalid/');await wait();await layout(false);
     const widths={};
     for(const [id,value] of cases){
       const sel='.field-'+id;
       await at('#'+id).fill(value);await at('#'+id).blur();
-      const old=await geometry(id);
+      const old=await check(id,false);
       await tap(sel+' .lock-btn');
-      const locked=await geometry(id);
-      assert.equal(locked.lock,44);assert.equal(locked.top,old.top);
-      assert.equal(locked.width,old.width);widths[id]=old;
-      assert.equal(await at(sel+' .lock-btn').getAttribute('aria-pressed'),'true');
-      assert.equal(await at(sel+' .unlock-btn').isVisible(),false);
+      const locked=await check(id,true,old.lock);
+      // 还原按钮仅在输入偏离锁定值时出现，隐藏时输入框收回它的宽度。
+      assert.equal(locked.top,old.top);
+      assert.equal(locked.clear,0);
+      assert.ok(Math.abs(locked.width-old.width-old.clear)<1);
+      widths[id]=locked;
     }
     await layout(true);await p.reload();await wait();assert.ok(await simple());
     for(const [id,value] of cases){
       const sel='.field-'+id;
-      const compact=await geometry(id);
-      assert.equal(compact.lock,0);
-      assert.ok(compact.width>widths[id].width && compact.clear>widths[id].clear,JSON.stringify({id,widths,compact}));
-      assert.ok(compact.inset<1 && compact.overflow<2,JSON.stringify({id,compact}));
-      assert.ok(id==='peiPei' ? compact.full<1 : compact.gap>=4);
+      const compact=await check(id,true);
       assert.equal(await at('#'+id).inputValue(),value);
       await at('#'+id).fill('临时修改');await at('#'+id).blur();
+      const edited=await check(id,true,compact.lock);
+      assert.ok(edited.clear>0 && edited.width<compact.width);
       await tap(sel+' .name-clear');assert.equal(await at('#'+id).inputValue(),value);
-      await tap(sel+' .unlock-btn');
-      assert.equal((await geometry(id)).lock,44);
-      assert.equal(await at(sel+' .lock-btn').getAttribute('aria-pressed'),'false');
-      await tap(sel+' .lock-btn');assert.equal((await geometry(id)).lock,0);
+      assert.deepEqual(await check(id,true),compact);
+      // 两种布局都用同一个按钮切换锁定和解锁。
+      await tap(sel+' .lock-btn');
+      await check(id,false,compact.lock);
+      assert.equal(await at('#'+id).inputValue(),value);
+      await tap(sel+' .lock-btn');
+      assert.deepEqual(await check(id,true),compact);
     }
     await layout(false);
     for(const [id,value] of cases){
-      assert.equal((await geometry(id)).width,widths[id].width);
+      assert.deepEqual(await check(id,true),widths[id]);
       await tap('.field-'+id+' .lock-btn');
+      await check(id,false,widths[id].lock);
       assert.equal(await at('#'+id).inputValue(),value);
     }
     await layout(true);
-    for(const [id] of cases)assert.equal((await geometry(id)).lock,44);
+    for(const [id] of cases)await check(id,false);
     assert.deepEqual(errors,[]);
     console.log('PASS',width,height,android?'Android UA':'Chromium','三组昵称、空值、长名单、还原、解锁、切换与刷新');
   }finally{await p.close()}

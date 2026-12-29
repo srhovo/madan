@@ -31,11 +31,25 @@ async function render(browser,width,file){
    images[id]=crypto.createHash('sha256').update(buf).digest('hex');
   };
   await snap('feePanel');
+  // 手机端的预览、历史和备份现在分别在工作台弹层中，先打开对应面板。
+  const tap=id=>p.locator('#'+id).tap();
+  await tap('floatingMoreBtn');
   await snap('orderOutput');
-  await snap('historyList');
+  await tap('sheetClose');
+  await tap('historyBtn');
+  // 列表比屏幕长，截取工作台实际可见的窗口，另核对全部记录顺序。
+  const history=async(id,count)=>{
+    assert.deepEqual(await p.locator('#historyList .history-item-content strong').allTextContents(),
+      Array.from({length:count},(_,i)=>'甲 乙 - 测试'+i));
+    assert.doesNotMatch(await p.locator('#historyList').textContent(),/NaN/);
+    await p.locator('#sheetBody').evaluate((el,end)=>{el.scrollTop=end?el.scrollHeight:0},count>5);
+    await snap(id,'#sheetBody');
+  };
+  await history('historyList',5);
   await p.locator('.history-load-more').tap();
   assert.equal(await p.locator('.history-item').count(),10);
-  await snap('historyMore','#historyList');
+  await history('historyMore',10);
+  await tap('sheetClose');
   await p.evaluate(()=>window.orderCalculator.bossMemoryFeature.showBossSuggestions('测'));
   await snap('bossSuggestList');
   await p.evaluate(()=>{
@@ -48,13 +62,13 @@ async function render(browser,width,file){
   await p.evaluate(()=>{
    const app=window.orderCalculator;
    app.serviceSuggestionFeature.hideTypeSuggestions();
-   app.memoryPanelFeature.toggleMemPanel('data');
+   app.desk.open('data',true);
    window.demo.backup();
   });
   await snap('dpPreview');
   await p.evaluate(()=>{
    const a=window.orderCalculator;
-   a.memoryPanelFeature.toggleMemPanel('data');
+   a.desk.close();
    a.hiddenModules=a.layoutFeature.getLayoutSchemes()[1].hiddenModules;
    a.layoutFeature.applyLayoutVisibility();
    window.scrollTo(0,0);

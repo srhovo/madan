@@ -12,7 +12,7 @@ function workload(app, size, count) {
  }));
  app.priceLibraries=store.normalizeData({schemaVersion:store.schemaVersion,libraries,activeLibraryId:'L0',mergedLibraryIds:libraries.map(l=>l.id),createdAt:1,updatedAt:10});
  app.bossMemory=Array.from({length:Math.max(size*count,1)},(_,i)=>({name:'测试'+i,paiDan:'接待'+i%7,discount:i%5+5,timestamp:100+i}));
- app.history=Array.from({length:80},(_,i)=>app.historyStore.normalizeOrder({mode:1, timestamp:1000+i,boss:'测试'+i,peiPei:'甲 乙',type:'排位',totalPrice:100,note:'示例'+i}));
+ app.history=Array.from({length:80},(_,i)=>app.historyStore.normalizeOrder({mode:1, timestamp:1000+i,boss:'测试'+i,peiPei:'甲 乙',type:'排位',totalPrice:100,discountedPrice:100,note:'示例'+i}));
  const backup={modules:{priceLibraries:JSON.parse(JSON.stringify(app.priceLibraries))},exportedAt:'2026-01-01T00:00:00Z'};
  dp.initializeImportPriceSelection(backup);
  const doc=app.el.inputs.boss.ownerDocument, input=(id,value)=>{doc.getElementById(id).value=value};

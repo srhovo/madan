@@ -6,7 +6,7 @@ const binary={ chromium:process.env.CHROME_PATH, webkit:process.env.WEBKIT_PATH,
 const fs=require('node:fs'), assert=require('node:assert/strict');
 const html=fs.readFileSync(process.argv[2]||'index.html','utf8'), errors=[], network=[];
 const url='https://test.invalid/madan/';
-let page, browser;
+let page, browser, tutorialOpened=false;
 const el=s=>page.locator(s), id=s=>el('#'+s);
 const wait=ms=>page.waitForTimeout(ms);
 const click=async s=>{await el(s).first().click();await wait(85)};
@@ -26,6 +26,7 @@ async function fill(values){
 }
 async function init(width,height,android=false){
  if(page)await page.close();
+ tutorialOpened=false;
  const mobile=width<=768;
  page=await browser.newPage({viewport:{width,height},isMobile:mobile&&engine!=='firefox',hasTouch:mobile,locale:'zh-CN',serviceWorkers:'block',reducedMotion:'reduce',
    ...(android?{userAgent:'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36'}:{})});
@@ -36,10 +37,15 @@ async function init(width,height,android=false){
    if (r.request().url()==='https://madan.pages.dev/api/track' && r.request().method()==='POST')
      return r.fulfill({status:204,headers:{'access-control-allow-origin':'*'}});
    if(r.request().url()===url)return r.fulfill({contentType:'text/html; charset=utf-8',body:html});
+   // Firefox 会主动取主屏图标。由本地文件应答，其他图片仍计为意外请求。
+   if(r.request().url()==='https://madan.pages.dev/apple-touch-icon.png' && r.request().resourceType()==='image' && r.request().method()==='GET')
+     return r.fulfill({path:'apple-touch-icon.png',contentType:'image/png'});
    // WebKit also routes locally generated in-memory scripts. Never allow a remote fetch.
    if(r.request().url().startsWith('blob:'+new URL(url).origin+'/'))return r.continue();
-   // Explicit tutorial playback is covered separately. All other network access stays blocked.
-   if(r.request().resourceType()==='media' && /^https:\/\/cdn\.(jsdmirror\.com|jsdelivr\.net)\/gh\/srhovo\/tutorialvideo@[a-f0-9]{40}\/video\.mp4$/.test(r.request().url()))
+   // WebKit 把视频请求标为 other。只在模拟点击教程后拦截这两个地址，启动阶段不能预取。
+   if(tutorialOpened && r.request().method()==='GET' &&
+      (r.request().resourceType()==='media'||(engine==='webkit'&&r.request().resourceType()==='other')) &&
+      /^https:\/\/cdn\.(jsdmirror\.com|jsdelivr\.net)\/gh\/srhovo\/tutorialvideo@[a-f0-9]{40}\/video\.mp4$/.test(r.request().url()))
      return r.abort();
    network.push(r.request().url());return r.abort();
  });
@@ -664,8 +670,10 @@ async function management(){
    await row.nth(1).press('Home');assert.equal(await row.first().getAttribute('aria-selected'),'true');
    await back();
  }
- await tap('helpIcon');await tap('tutorialVideoBtn');await is('tutorialVideoModal');
+ await tap('helpIcon');tutorialOpened=true;
+ await tap('tutorialVideoBtn');await is('tutorialVideoModal');
  await back();await is('instructions');assert.equal(await id('tutorialVideoPlayer').getAttribute('src'),null);
+ tutorialOpened=false;
  await tap('wechatSettings');await is('wechatModal');
  await back();await is('instructions');await back();await is('deskHome');
  await tap('dataPortabilityBtn');

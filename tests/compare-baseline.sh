@@ -11,6 +11,7 @@ if cmp -s "$base" index.html; then
   echo '基线与候选完全相同，请提供独立旧版。' >&2
   exit 2
 fi
+node tests/pinyin.cjs "$base"
 for suite in name-index name-pure-regression price-index-diff workload-check duration; do
   node "tests/$suite.cjs" index.html "$base"
 done

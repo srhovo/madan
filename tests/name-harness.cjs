@@ -6,7 +6,7 @@ const { JSDOM, VirtualConsole } = require('jsdom');
 const errors = [];
 const pages = [];
 const copy = val => JSON.parse(JSON.stringify(val));
-async function start(file) {
+async function start(file, {beforeParse} = {}) {
   const consoleBridge = new VirtualConsole();
   consoleBridge.on('jsdomError', e => errors.push(e.message));
   const dom = new JSDOM(fs.readFileSync(file, 'utf8'), {
@@ -19,6 +19,7 @@ async function start(file) {
       w.Element.prototype.scrollIntoView = () => {};
       w.ResizeObserver = class { observe(){} unobserve(){} disconnect(){} };
       w.Date.now = () => 1760000000000;
+      beforeParse?.(w);
     }
   });
   pages.push(dom);

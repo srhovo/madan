@@ -159,6 +159,12 @@
 - 可选标准结算、实际时长或折算局数。确认时将所选值追加到服务类型并同步服务时长。点击“结算依据”可查看匹配原因。
 - 时长与提取弹窗共享尺寸规则。键盘遮挡时，时长弹窗按可见区域收缩，正文可单独滚动。
 
+### 首屏与查价
+- 首屏同步恢复布局、锁定字段和单价。主库内容已经规范时只整理一次，仍执行主库和兼容副本的写入、回读及失败回滚。
+- 拼音按汉字编码直接查表，页面无需下载字典。编辑 `src/pinyin.txt` 后运行 `node tools/sync-pinyin.js --write` 更新内联表。
+- 空闲时分批准备项目和别名的搜索词。马上输入也能查价，价格、结算方式和来源库在本次查询时确定。
+- [首屏检查及跨版本测速](tests/README.md#首屏测速)使用隔离浏览器和合成记录。
+
 ### 懒加载
 非首屏功能（数据备份、时长计算器、陪陪名单）以内联 chunk 形式存储，通过 `requestIdleCallback` 在浏览器空闲时加载，不阻塞首屏渲染。若在预加载完成前打开时长计算，首次点击会直接请求该模块。
 
@@ -203,6 +209,7 @@
 │                       #    改完请运行 node tools/sync-root-scripts.js 同步内联副本
 ├── analytics.js        # 匿名使用统计（纯 Web API，失败静默降级）
 │                       # ⚠️ 同上：本文件是源文件，改动后须同步内联副本
+├── src/pinyin.txt      # 拼音维护源，每行一个音节和对应汉字
 ├── src/engines/        # 结算引擎源码，按原位置拼回同一脚本
 ├── src/chunks/         # 懒加载 chunk 的【源文件】（8.3.34 起为唯一可读之处，A4）
 │   ├── dataPortability.js                             # 数据备份/导入 Feature（约 1118 行）
@@ -235,6 +242,7 @@
 │   ├── fee-negative.py         # 百分比/卡费计价变异反向验证
 │   └── run-all.sh                                     # 统一测试入口（全部防线一次跑完）
 ├── tools/             # 开发工具（非运行时依赖，不参与 index.html）
+│   ├── sync-pinyin.js          # src/pinyin.txt → index.html
 │   ├── sync-settlement.js      # src/engines/ProjectSettlementEngine.js → index.html
 │   ├── set-version.js                                 # 版本号落点改写器（发版用）
 │   ├── release.sh                                     # 一键发布（改版本号→打包→写清单→跑防线）
@@ -298,6 +306,7 @@ node tests/ota-e2e.js              # 真实包 + 真实 version.json 端到端�
 node tests/inline-integrity.js     # 内联副本与 .js 源文件是否同步
 
 # 源码/产物一致性（8.3.34 A4 新增）
+node tools/sync-pinyin.js --check           # 内联拼音表和源表一致性
 node tools/sync-settlement.js --check       # 修改 src/engines/ProjectSettlementEngine.js 后用 --write 同步
 node tests/preview-boundaries.js            # 预览、人数显示和价格库故障恢复
 node tools/build-inline-chunks.js --check   # src/chunks/*.js ↔ __INLINE_CHUNKS_RAW__
