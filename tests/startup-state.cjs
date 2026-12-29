@@ -10,6 +10,22 @@ const item = (serviceType, price, settleType, aliases = []) => ({
 async function main() {
   const seed = await start(html);
   const store = seed.priceLibraryStore;
+  // 空库首个输入应直接返回，不能记住「空库」而漏掉后续原地新增的项目。
+  const library=seed.priceLibraries.libraries[0], initialNormalize=store.normalizeLibrary;
+  const lookup=q=>seed.serviceSuggestionFeature.getServiceRuleSuggestions(q);
+  let emptyCalls=0;
+  store.normalizeLibrary=function(...args){emptyCalls++;return initialNormalize.apply(this,args)};
+  assert.equal(lookup('排位').length,0);
+  assert.equal(lookup('').length,0);
+  assert.equal(emptyCalls,0,'空库不能构造整套报价快照');
+  store.normalizeLibrary=initialNormalize;
+  library.items.push(item('排位',20,'round',['上分']));
+  assert.ok(lookup('上分').length && lookup('').length,'首条单价立即可用');
+  library.items.length=0;
+  library.rules.push({kind:'exact',serviceName:'聊天',prices:{hour:40},createdAt:1});
+  assert.ok(lookup('聊天').length,'仅有规则的库也能查价');
+  library.rules.length=0;
+  assert.equal(lookup('聊天').length,0);
   const main = {id:'main', name:'常驻', items:[
     item('排位',20,'round',['双排','上分']), item('排位',42,'hour'),
     item('唱歌',55,'round',['书，星']), item('聊天',30,'round',['a'.repeat(23)+' AB'])

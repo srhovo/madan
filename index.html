@@ -15027,7 +15027,12 @@ class LayoutFeature extends FeatureBase {
  }
 
  getServiceRuleSuggestions(query, limit = 6) {
- // 空查询仍列常用项目。单个拉丁字符、数字和礼物模式不需要构建价格库快照。
+ // 新用户没有任何项目或区间时，首次输入无需建索引、解析段位和尝试两种计价。
+ // 每次看当前数组，新增、导入或原地修改后立即生效。空查询仍可列出已有的常用项目。
+ const libraries = this.priceLibraries?.libraries;
+ if (Array.isArray(libraries) && libraries.length &&
+ libraries.every(lib => lib?.items?.length === 0 && lib?.rules?.length === 0)) return [];
+ // 单个拉丁字符、数字和礼物模式不需要构建价格库快照。
  const raw = String(query ?? '').trim();
  const normalizedQuery = this.normalizeServiceSuggestQuery(raw);
  if (/^[a-z0-9]$/i.test(normalizedQuery) || Number(this.currentMode) !== 1) return [];
