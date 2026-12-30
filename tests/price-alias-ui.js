@@ -31,7 +31,7 @@ const path = require('path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 
 const ROOT = path.join(__dirname, '..');
-const HTML = path.join(ROOT, 'index.html');
+const HTML = path.join(ROOT, 'index.source.html');
 const html = fs.readFileSync(HTML, 'utf8');
 
 let fail = 0;

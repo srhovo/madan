@@ -36,7 +36,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
-const HTML = path.join(ROOT, 'index.html');
+const HTML = path.join(ROOT, 'index.source.html');
 
 /** 三段式版本号，可带 -test.N 后缀 */
 const VER_RE = String.raw`\d+\.\d+\.\d+(?:-test\.\d+)?`;

@@ -4,12 +4,12 @@
  *
  * 背景
  * ----
- * 8.3.30 起 update-checker.js / analytics.js 的内容被内联进 index.html
+ * 8.3.30 起 update-checker.js / analytics.js 的内容被内联进 index.source.html
  * （不再用 <script src> 引用），目的是让 OTA 包自包含。
- * 之后这两份源文件与 index.html 里的副本是「同一份代码的两个位置」，
+ * 之后这两份源文件与 index.source.html 里的副本是「同一份代码的两个位置」，
  * 改了源文件必须同步内联副本，否则线上跑的仍是旧逻辑 —— 而且没有任何报错。
  *
- * 本脚本按 index.html 中的 <script>…</script> 块做整块替换：
+ * 本脚本按 index.source.html 中的 <script>…</script> 块做整块替换：
  *   用源文件内容替换 html 中对应的内联副本（逐字节）。
  *
  * 用法：
@@ -22,7 +22,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const HTML_PATH = path.join(ROOT, 'index.html');
+const HTML_PATH = path.join(ROOT, 'index.source.html');
 const FILES = ['update-checker.js', 'analytics.js'];
 const CHECK_ONLY = process.argv.includes('--check');
 
@@ -54,7 +54,7 @@ function main() {
     const src = fs.readFileSync(p, 'utf8');
     const span = findCopySpan(html, src);
 
-    if (!span) { console.log(`  ✗ ${name}: 在 index.html 中找不到内联副本`); fail++; continue; }
+    if (!span) { console.log(`  ✗ ${name}: 在 index.source.html 中找不到内联副本`); fail++; continue; }
 
     const copy = html.slice(span.start, span.end);
     if (copy === src) {
@@ -84,7 +84,7 @@ function main() {
 
   if (!CHECK_ONLY && changed > 0) {
     fs.writeFileSync(HTML_PATH, html, 'utf8');
-    console.log(`\n已重新内联 ${changed} 个脚本到 index.html。请接着运行全量测试。`);
+    console.log(`\n已重新内联 ${changed} 个脚本到 index.source.html。请接着运行全量测试。`);
     return;
   }
 

@@ -32,7 +32,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const HTML = path.join(ROOT, 'index.html');
+const HTML = path.join(ROOT, 'index.source.html');
 
 let fail = 0;
 const ck = (name, cond, extra) => {

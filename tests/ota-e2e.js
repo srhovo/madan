@@ -16,7 +16,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
 const { JSDOM, VirtualConsole } = require('jsdom');
 
 const ROOT = path.join(__dirname, '..');
@@ -32,13 +32,8 @@ if (!fs.existsSync(ZIP)) {
   process.exit(1);
 }
 
-const TMP = '/tmp/ota-e2e';
-fs.rmSync(TMP, { recursive: true, force: true });
-fs.mkdirSync(TMP, { recursive: true });
-execSync(`unzip -q -o "${ZIP}" -d "${TMP}"`);
-
-const html = fs.readFileSync(path.join(TMP, 'index.html'), 'utf8');
-
+// 只读出指定条目，避免并行测试互删同名临时目录。
+const html = execFileSync('unzip', ['-p', ZIP, 'index.html'], {encoding: 'utf8', maxBuffer: 8*1024*1024});
 console.log(`包内 index.html: ${html.length} 字符`);
 console.log(`云端 version.json: version=${manifest.version}`);
 

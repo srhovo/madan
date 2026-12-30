@@ -10,7 +10,7 @@
  *   ③ 名字提取不再把时间/正文吃进名字（接龙 / @ / 拍一拍三种模式）
  *   ④ 输入框里 Ctrl+C 不被全局快捷键劫持；清空字段后状态灯与预览一起复位
  *
- * 用法：node tests/regression-854.js [index.html]
+ * 用法：node tests/regression-854.js [index.source.html]
  * 退出码：0 全通过 / 1 有失败
  */
 const fs = require('fs');
@@ -18,7 +18,7 @@ const path = require('path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const { ANCHORS: A } = require('./_anchors.js');
 
-const HTML_PATH = process.argv[2] || path.join(__dirname, '..', 'index.html');
+const HTML_PATH = process.argv[2] || path.join(__dirname, '..', 'index.source.html');
 const BASE_HTML = fs.readFileSync(HTML_PATH, 'utf8');
 
 let fail = 0;

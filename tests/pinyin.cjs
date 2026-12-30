@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const path = require('node:path');
 const {generate} = require('../tools/sync-pinyin');
 const read = file => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8');
-const html = read('index.html');
+const html = read('index.source.html');
 const source = read('src/pinyin.txt');
 assert.equal(generate(html, source), html, '请同步内联拼音表');
 assert.throws(() => generate(html + html, source), /重复/);

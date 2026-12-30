@@ -35,7 +35,7 @@ function generate(html, source) {
 if (require.main === module) {
   const mode = process.argv[2] || '--check';
   if (!['--check', '--write'].includes(mode)) throw Error('仅支持 --check 或 --write');
-  const target = path.join(root, 'index.html');
+  const target = path.join(root, 'index.source.html');
   const html = fs.readFileSync(target, 'utf8');
   const next = generate(html, fs.readFileSync(path.join(root, 'src/pinyin.txt'), 'utf8'));
   if (html === next) console.log('内联拼音表与源表一致');

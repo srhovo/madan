@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { generate } = require('../tools/sync-settlement');
 const read = name => fs.readFileSync(path.join(__dirname, '..', name), 'utf8');
-const html = read('index.html');
+const html = read('index.source.html');
 const engine = read('src/engines/ProjectSettlementEngine.js');
 const changed = engine.replace('static roundTo', '// 测试源码更新\n static roundTo');
 assert.notEqual(engine, changed);

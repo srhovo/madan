@@ -7,8 +7,8 @@ const linearReference = require('./name-linear.cjs');
 const copy = value => JSON.parse(JSON.stringify(value));
 function load(path) {
   const html = fs.readFileSync(path,'utf8');
-  const start = html.indexOf(' class NameTextUtils {');
-  const end = html.indexOf(' class OrderEngine {');
+  const start = html.indexOf('class NameTextUtils {');
+  const end = html.indexOf('class OrderEngine {');
   assert.ok(start >= 0 && end > start);
   const saved = new Map(), errors = [];
   const context = vm.createContext({

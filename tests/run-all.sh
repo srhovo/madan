@@ -10,7 +10,7 @@
 #   bash tests/run-all.sh --require-package # 当前版本没有对应 zip 即判失败（CI/发版用）
 #   bash tests/run-all.sh --release-flow   # 发版流程中调用：允许「zip 刚生成尚未 git add」
 #
-# 可用 --only 值: engine | chunk | inline | rootsync | pinyin | startup | settlement | preview | percentcard | wechat | arch | chain | dom | combo | fullchain | nameindex | namereview | types | workload | workloadimport | duration | nickname | namepure | priceindex | mutate | giftcombo | package | otaguard | version | alias | aliasui | historyrefill | hints | giftqty | hintlayout | giftfill | giftfillui | multilibrary | metalayout | ruleid | seasonpair | reg854 | amountprop | xss | uiadapt | dashboard | anchors | stars | historysync | backuproundtrip
+# 可用 --only 值: build | engine | chunk | inline | rootsync | pinyin | startup | settlement | preview | percentcard | wechat | arch | chain | dom | combo | fullchain | nameindex | namereview | types | workload | workloadimport | duration | nickname | namepure | priceindex | mutate | giftcombo | package | otaguard | version | alias | aliasui | historyrefill | hints | giftqty | hintlayout | giftfill | giftfillui | multilibrary | metalayout | ruleid | seasonpair | reg854 | amountprop | xss | uiadapt | dashboard | anchors | stars | historysync | backuproundtrip
 #
 # 退出码: 0 全通过 / 1 有套件失败
 set -u
@@ -18,6 +18,7 @@ set -u
 cd "$(dirname "$0")/.." || exit 1
 ROOT="$(pwd)"
 HTML="$ROOT/index.html"
+SOURCE="$ROOT/index.source.html"
 VERSION="$(grep -oE "APP_VERSION[[:space:]]*=[[:space:]]*'[0-9]+\.[0-9]+\.[0-9]+(-test\.[0-9]+)?'" "$HTML" | head -1 | grep -oE "[0-9]+\.[0-9]+\.[0-9]+(-test\.[0-9]+)?")"
 OUT="$ROOT/.test-out"
 mkdir -p "$OUT"
@@ -80,6 +81,12 @@ run_suite() {
   fi
 }
 
+# 源码定位、内联校验和定点变异用可读版。用户行为与 OTA 直接验证生成版。
+if ! should_skip build; then
+  node tools/build-page.cjs --check && node tests/build-page.cjs
+  run_suite build "可读源码与用户版一致性" $? ""
+fi
+
 # ── 1. 引擎单元测试 ────────────────────────────────────────────────
 if ! should_skip engine; then
   echo
@@ -98,8 +105,8 @@ fi
 
 # ── 2. 内联 chunk 源码一致性（A4 新增）─────────────────────────────
 # 背景：dataPortability / durationCalculator 两个 Feature 的源码被转义后存在
-# index.html 的 __INLINE_CHUNKS_RAW__ 单行字符串里，编辑器无法索引，是全项目
-# 最大的维护盲区。A4 起把源码落到 src/chunks/*.js，index.html 里的副本由
+# index.source.html 的 __INLINE_CHUNKS_RAW__ 单行字符串里，编辑器无法索引，是全项目
+# 最大的维护盲区。A4 起把源码落到 src/chunks/*.js，index.source.html 里的副本由
 # tools/build-inline-chunks.js 生成。这道防线盯「有人改了 src 却忘了重新生成」。
 if ! should_skip chunk; then
   echo
@@ -218,7 +225,7 @@ if ! should_skip fullchain; then
   if [ ! -f "$FULLCHAIN" ]; then
     run_suite fullchain "五段式全链路" 1 "脚本不存在: $FULLCHAIN"
   else
-    out=$(python3 "$FULLCHAIN" --html "$HTML" --report-dir "$ROOT/report" 2>&1)
+    out=$(python3 "$FULLCHAIN" --html "$SOURCE" --report-dir "$ROOT/report" 2>&1)
     rc=$?
     echo "$out" | grep -E "通过|失败" | head -8
     run_suite fullchain "五段式全链路" $rc "见 report/"
@@ -650,7 +657,7 @@ fi
 if ! should_skip reg854; then
   echo
   echo "── [25/30] 8.3.54 回归 regression-854.js ──────────────────────"
-  out=$(node tests/regression-854.js index.html 2>&1)
+  out=$(node tests/regression-854.js "$SOURCE" 2>&1)
   rc=$?
   echo "$out" | tail -8
   line=$(echo "$out" | grep -oE "失败 [0-9]+ 项" | tail -1)
@@ -665,7 +672,7 @@ fi
 if ! should_skip amountprop; then
   echo
   echo "── [26/30] 金额属性测试 amount-property.js ────────────────────"
-  out=$(node tests/amount-property.js index.html 2>&1)
+  out=$(node tests/amount-property.js "$SOURCE" 2>&1)
   rc=$?
   echo "$out" | tail -8
   line=$(echo "$out" | grep -oE "失败 [0-9]+ 项" | tail -1)
@@ -680,7 +687,7 @@ fi
 if ! should_skip xss; then
   echo
   echo "── [28/30] 导入恶意备份与历史渲染 xss-import.js ───────────────"
-  out=$(node tests/xss-import.js "$HTML" 2>&1)
+  out=$(node tests/xss-import.js "$SOURCE" 2>&1)
   rc=$?
   echo "$out" | tail -10
   line=$(echo "$out" | grep -oE "通过 [0-9]+ / 失败 [0-9]+" | tail -1)
@@ -718,7 +725,7 @@ fi
 if ! should_skip anchors; then
   echo
   echo "── [30/30] 源码锚点体检 _anchors.js ───────────────────────────"
-  out=$(node tests/_anchors.js index.html 2>&1)
+  out=$(node tests/_anchors.js "$SOURCE" 2>&1)
   rc=$?
   echo "$out" | tail -10
   line=$(echo "$out" | grep -oE "锚点失效：[A-Za-z]+" | head -1)

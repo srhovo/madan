@@ -23,7 +23,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const HTML = fs.readFileSync(path.join(ROOT, 'index.source.html'), 'utf8');
 
 let passed = 0;
 const failures = [];

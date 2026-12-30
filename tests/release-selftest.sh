@@ -179,6 +179,7 @@ FAKE
   git -c user.email=t@t -c user.name=t commit -qm "inject failing guard" >/dev/null 2>&1 )
 
 # 提交后重新取指纹（此时才是真正的「发版前基线」）
+B_SOURCE="$(sha256sum "$D/index.source.html" | cut -d' ' -f1)"
 B_IDX="$(sha256sum "$D/index.html" | cut -d' ' -f1)"
 B_VJ="$(sha256sum "$D/version.json" | cut -d' ' -f1)"
 B_CL="$(sha256sum "$D/CHANGELOG.md" | cut -d' ' -f1)"
@@ -200,6 +201,8 @@ else
   bad "没有回滚提示"; echo "$OUT" | tail -10
 fi
 
+A_SOURCE="$(sha256sum "$D/index.source.html" | cut -d' ' -f1)"
+[ "$A_SOURCE" = "$B_SOURCE" ] && ok "可读源码逐字节还原" || bad "可读源码未还原"
 A_IDX="$(sha256sum "$D/index.html" | cut -d' ' -f1)"
 A_VJ="$(sha256sum "$D/version.json" | cut -d' ' -f1)"
 A_CL="$(sha256sum "$D/CHANGELOG.md" | cut -d' ' -f1)"

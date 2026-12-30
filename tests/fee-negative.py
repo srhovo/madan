@@ -6,7 +6,7 @@ import sys
 import tempfile
 
 TEST_DIR = Path(__file__).resolve().parent
-TARGET = Path(sys.argv[1]) if len(sys.argv) > 1 else TEST_DIR.parent / 'index.html'
+TARGET = Path(sys.argv[1]) if len(sys.argv) > 1 else TEST_DIR.parent / 'index.source.html'
 CHECK = TEST_DIR / 'percent-card.js'
 FAULTS = [
     ('误按总人数分摊卡费', 'const fee = Math.round(context.cardFee * 100);',

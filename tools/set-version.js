@@ -4,7 +4,7 @@
  *
  * 背景
  * ----
- * index.html 里 8.3.x 形状的字样共 165 处，其中 163 处是变更考古注释
+ * index.source.html 里 8.3.x 形状的字样共 165 处，其中 163 处是变更考古注释
  * （Release note、CSS 注释、HTML 注释），**必须原样保留** —— 它们是
  * 「这个功能为什么长这样」的唯一线索。
  *
@@ -40,7 +40,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const HTML_PATH = path.join(ROOT, 'index.html');
+const HTML_PATH = path.join(ROOT, 'index.source.html');
 const PKG_PATH = path.join(ROOT, 'package.json');
 const LOCK_PATH = path.join(ROOT, 'package-lock.json');
 const README_PATH = path.join(ROOT, 'README.md');
@@ -201,7 +201,7 @@ function main() {
   for (const rule of RULES) {
     const text = src[rule.file];
     if (text === null) {
-      console.log(`  ✗ ${rule.name}：文件缺失（${rule.file === 'pkg' ? 'package.json' : 'index.html'}）`);
+      console.log(`  ✗ ${rule.name}：文件缺失（${rule.file === 'pkg' ? 'package.json' : 'index.source.html'}）`);
       fail++;
       continue;
     }
@@ -213,11 +213,11 @@ function main() {
   if (fail) {
     console.log(`\n  ✗ 落点数量异常（${fail} 条规则不符）。`);
     console.log('     拒绝写入：可能在别处引入了新的版本号字面量，或原有落点被改动。');
-    console.log('     请先排查 index.html 的 <title> / APP_VERSION 与 package.json 的 version 写法。');
+    console.log('     请先排查 index.source.html 的 <title> / APP_VERSION 与 package.json 的 version 写法。');
     process.exit(1);
   }
 
-  // 游离字面量检查：除白名单外，index.html 里还有没有别的「裸在代码里的版本号」。
+  // 游离字面量检查：除白名单外，index.source.html 里还有没有别的「裸在代码里的版本号」。
   // 复用 tests/version-single-source.js 的同一套剥离逻辑（注释 + 标签属性），
   // 保证两处判断口径一致 —— 否则会出现「测试红但工具放行」的割裂。
   const strayHits = findStrayVersions(html);
@@ -312,6 +312,7 @@ function main() {
   fs.writeFileSync(HTML_PATH, next.html, 'utf8');
   if (pkgRaw !== null) fs.writeFileSync(PKG_PATH, next.pkg, 'utf8');
   if (nextReadme !== null && nextReadme !== readmeRaw) fs.writeFileSync(README_PATH, nextReadme, 'utf8');
+  require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'build-page.cjs')], {stdio:'inherit'});
 
   // 回读校验
   const verify = { html: fs.readFileSync(HTML_PATH, 'utf8'), pkg: fs.readFileSync(PKG_PATH, 'utf8') };

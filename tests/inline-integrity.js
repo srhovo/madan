@@ -6,7 +6,7 @@
  * 有人改了 .js 源文件却忘了同步 index.html 里的内联副本。
  *
  * 本脚本做两件事：
- *   1) 一致性：index.html 里确实包含两份 .js 的完整内容（逐字节比对）
+ *   1) 一致性：index.source.html 里确实包含两份 .js 的完整内容（逐字节比对）
  *   2) 运行时：用完整 index.html 在模拟原生壳内加载，验证
  *      notifyAppReady 被调用、读到的版本号正确、零未捕获异常
  */
@@ -16,22 +16,23 @@ const { JSDOM, VirtualConsole } = require('jsdom');
 
 const ROOT = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const readable = fs.readFileSync(path.join(ROOT, 'index.source.html'), 'utf8');
 const ucSrc = fs.readFileSync(path.join(ROOT, 'update-checker.js'), 'utf8');
 const anSrc = fs.readFileSync(path.join(ROOT, 'analytics.js'), 'utf8');
 
 let fail = 0;
 const ck = (n, c, e) => { console.log(`  ${c ? '✓' : '✗'} ${n}${e ? '  ' + e : ''}`); if (!c) fail++; };
 
-console.log('--- 1. 内联一致性（index.html 是否含两份源文件的完整内容）---');
+console.log('--- 1. 内联一致性（index.source.html 是否含两份源文件的完整内容）---');
 ck('index.html 不再引用外部 update-checker.js', !/<script[^>]*src\s*=\s*["']update-checker\.js/.test(html));
 ck('index.html 不再引用外部 analytics.js', !/<script[^>]*src\s*=\s*["']analytics\.js/.test(html));
 ck('index.html 未引用任何本地外部脚本', !/<script[^>]*src\s*=\s*["'](?!https?:|\/\/)/.test(html));
 
 // 逐字节比对：源文件内容应原样出现在 html 中
-ck('update-checker.js 的内容已完整内联', html.includes(ucSrc),
-   html.includes(ucSrc) ? '' : '（源文件与内联副本不一致，请重新内联）');
-ck('analytics.js 的内容已完整内联', html.includes(anSrc),
-   html.includes(anSrc) ? '' : '（源文件与内联副本不一致，请重新内联）');
+ck('update-checker.js 的内容已完整内联', readable.includes(ucSrc),
+   readable.includes(ucSrc) ? '' : '（源文件与内联副本不一致，请重新内联）');
+ck('analytics.js 的内容已完整内联', readable.includes(anSrc),
+   readable.includes(anSrc) ? '' : '（源文件与内联副本不一致，请重新内联）');
 
 console.log('\n--- 2. 运行时（在模拟 Capacitor 原生壳内加载完整 index.html）---');
 const logs = [];

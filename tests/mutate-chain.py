@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""变异测试：向 index.html 注入「喂入链路」级别的缺陷，验证 tests/project-chain.js 能抓住。
+"""变异测试：向 index.source.html 注入「喂入链路」级别的缺陷，验证 tests/project-chain.js 能抓住。
 
 与 /tmp/mutate.py（面向 test-engine.js，改的是引擎内部算法）不同，
 本脚本改的是**界面事件 → 状态 → 结算 → 渲染**这条链路，
 每条变异都对应 CHANGELOG 里记录过的真实历史 bug。若抓不住，说明该防线是「假的绿」。
 
-注意：index.html 主脚本内部使用 1 空格缩进（非 2/4 空格），锚点必须按实际文本匹配。
+注意：index.source.html 主脚本内部使用 1 空格缩进（非 2/4 空格），锚点必须按实际文本匹配。
 """
 import json
 import os
@@ -19,7 +19,7 @@ from pathlib import Path
 # 路径相对脚本自身定位，保证仓库克隆到任意目录都能跑。
 # （早先版本写死了一个绝对路径，只在开发机上有效，属可移植性缺陷。）
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(ROOT, 'index.html')
+SRC = os.path.join(ROOT, 'index.source.html')
 TEST = os.path.join(ROOT, 'tests', 'project-chain.js')
 
 MUTATIONS = [

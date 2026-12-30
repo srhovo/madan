@@ -182,6 +182,11 @@ if (fs.existsSync(vjPath)) {
     fail++;
   }
 
+  if (vj.url !== 'https://madan.pages.dev/madan-' + vj.version + '.zip') {
+    console.log('  ✗ version.json 未指向对应版本的正式 OTA 包');
+    fail++;
+  }
+
   // checksum 与实际 zip 是否一致
   const zip = path.join(ROOT, `madan-${vj.version}.zip`);
   if (fs.existsSync(zip)) {

@@ -43,6 +43,7 @@ ROOT="$(pwd)"
 cd "$ROOT" || exit 1
 
 HTML="index.html"
+SOURCE="index.source.html"
 VJ="version.json"
 CL="CHANGELOG.md"
 PKG="package.json"
@@ -51,7 +52,7 @@ RM="README.md"
 # 发版过程中会被改写的文件：失败必须能整体回滚
 # README.md 也在此列 —— set-version.js 会同步里面的「当前版本」，
 # 漏了它就会出现「回滚后 README 停在新版本、其余文件退回旧版本」的半发布状态。
-MANAGED=("$HTML" "$VJ" "$CL" "$PKG" "$LOCK" "$RM")
+MANAGED=("$SOURCE" "$HTML" "$VJ" "$CL" "$PKG" "$LOCK" "$RM")
 
 # ── 参数解析 ────────────────────────────────────────────────────────
 VER=""
@@ -316,6 +317,7 @@ if [ -n "$DIRTY" ]; then
   echo "    请先提交或 stash 当前改动。"
   die "工作区不干净，拒绝发版（发版应基于一个确定的基线）"
 fi
+node tools/build-page.cjs --check || die "用户版与可读源码不一致，请先运行 npm run build 并提交"
 ok "工作区干净（HEAD $(git rev-parse --short HEAD 2>/dev/null || echo '?'))"
 
 # 1.8 jsdom 可用性（不自动安装 —— 安装动作不该是发版脚本的副作用）
@@ -357,7 +359,7 @@ if [ $DRY_RUN -eq 1 ]; then
   node tools/set-version.js --to "$VER" --dry-run
 else
   node tools/set-version.js --to "$VER"
-  node tools/set-version.js --check | tail -2
+  node tools/set-version.js --check || die "版本号不一致"
 fi
 ok "版本号已处理"
 
@@ -369,6 +371,7 @@ if [ $DRY_RUN -eq 0 ]; then
     echo "    （本脚本不自动同步：源码与产物的同步是开发动作，不应藏在发版脚本里）"
     die "根级脚本内联副本与源文件不一致 —— 请先运行 node tools/sync-root-scripts.js"
   fi
+  node tools/sync-pinyin.js --check || die "拼音表与内联副本不一致"
   node tools/sync-settlement.js --check || die "结算引擎与内联副本不一致"
   if node tools/build-inline-chunks.js --check >/dev/null 2>&1; then
     ok "内联 chunk 源码一致"
@@ -386,7 +389,7 @@ if [ $NO_PACKAGE -eq 1 ]; then
 elif [ $DRY_RUN -eq 1 ]; then
   info "演练模式：跳过打包（预计产物 $ZIP）"
 else
-  rm -f "$ZIP"
+  node tools/build-page.cjs --check || die "用户版与源码不一致"
   zip -q -X "$ZIP" "$HTML"
   NEWZIP=1
   # 包内容必须恰好是 index.html —— 对齐 8.3.26 漏文件事故
@@ -483,6 +486,7 @@ else
   info "版本与内联源码一致性检查"
   node tools/set-version.js --check >/dev/null && ok "版本号落点一致"
   node tools/sync-root-scripts.js --check >/dev/null && ok "根级脚本内联一致"
+  node tools/sync-pinyin.js --check || die "拼音表与内联副本不一致"
   node tools/sync-settlement.js --check || die "结算引擎与内联副本不一致"
   node tools/build-inline-chunks.js --check >/dev/null && ok "内联 chunk 一致"
 
@@ -508,6 +512,12 @@ else
       die "包自包含检查失败（这正是 8.3.26~8.3.29 无限重载的根因）"
     fi
   fi
+fi
+
+# 真正交付的 HTML 必须经过同源尺寸、截图和真实 ZIP 启动检查。
+if [ "$DRY_RUN" = 0 ] && [ "$NO_PACKAGE" = 0 ]; then
+  node tests/ota-e2e.js || die "真实 OTA 包启动验证失败"
+  node tests/startup-visual.cjs index.source.html index.html || die "用户版与可读版的字段、尺寸或像素不一致"
 fi
 
 # ── 8. 收尾（不碰 git）──────────────────────────────────────────────

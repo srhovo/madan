@@ -4,7 +4,7 @@
  *
  * 背景与解决的问题
  * ----------------
- * index.html 是单文件产物。备份、时长计算和陪陪名单等模块被 JSON 转义后存在
+ * index.source.html 是单文件产物。备份、时长计算和陪陪名单等模块被 JSON 转义后存在
  * __INLINE_CHUNKS_RAW__ 这一个超长单行字符串里，由 InlineChunkLoader 延迟加载。
  *
  * 风险：这段代码在编辑器里无法索引、无法 diff、无法 review ——
@@ -14,11 +14,11 @@
  * ------------
  * 把「源码」与「产物」分离：
  *   src/chunks/<name>.js  ← 真正的代码，可索引 / 可 diff / 可 review（人写这里）
- *   index.html 中的字符串  ← 由本脚本生成（不手改）
+ *   index.source.html 中的字符串  ← 由本脚本生成（不手改）
  *
  * 用法：
- *   node tools/build-inline-chunks.js          # 从 src/chunks 重新生成 index.html 字符串
- *   node tools/build-inline-chunks.js --check  # 只校验：src 与 index.html 是否一致（CI 用）
+ *   node tools/build-inline-chunks.js          # 从 src/chunks 重新生成 index.source.html 字符串
+ *   node tools/build-inline-chunks.js --check  # 只校验：src 与 index.source.html 是否一致（CI 用）
  *
  * 编码配方（必须与 InlineChunkLoader 的解码严格互逆）：
  *   JSON.stringify(obj, null, ' ')  →  再 replace(换行+缩进, '')
@@ -31,12 +31,12 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const HTML_PATH = path.join(ROOT, 'index.html');
+const HTML_PATH = path.join(ROOT, 'index.source.html');
 const SRC_DIR = path.join(ROOT, 'src', 'chunks');
 const MARKER = 'window.__INLINE_CHUNKS_RAW__ = `';
 const CHECK_ONLY = process.argv.includes('--check');
 
-// —— 编码：源码对象 → index.html 里的单行字符串（与现有产物同配方）——
+// —— 编码：源码对象 → index.source.html 里的单行字符串（与现有产物同配方）——
 function encodeChunks(obj) {
   return JSON.stringify(obj, null, ' ')
     .replace(/\n\s*/g, '')
@@ -45,7 +45,7 @@ function encodeChunks(obj) {
     .replace(/\$\{/g, '\\${');
 }
 
-// —— 解码：index.html 里的单行字符串 → 源码对象（复刻 InlineChunkLoader）——
+// —— 解码：index.source.html 里的单行字符串 → 源码对象（复刻 InlineChunkLoader）——
 function decodeChunks(rawInner) {
   const ctx = vm.createContext({});
   const tpl = vm.runInContext('`' + rawInner + '`', ctx);
@@ -58,7 +58,7 @@ function readHtml() {
 
 function locateMarkerLine(lines) {
   const idx = lines.findIndex((l) => l.includes(MARKER));
-  if (idx < 0) throw new Error('未找到 ' + MARKER + ' 所在行，index.html 结构可能已变更');
+  if (idx < 0) throw new Error('未找到 ' + MARKER + ' 所在行，index.source.html 结构可能已变更');
   return idx;
 }
 
@@ -69,7 +69,7 @@ function extractRawInner(line) {
   return line.slice(s + 1, e);
 }
 
-// —— 读取 srcdir 下所有 chunk 源文件，顺序以 index.html 现有键序为准 ——
+// —— 读取 srcdir 下所有 chunk 源文件，顺序以 index.source.html 现有键序为准 ——
 function readSources(order) {
   const obj = {};
   for (const name of order) {
@@ -103,7 +103,7 @@ function main() {
     console.log('--- 内联 chunk 源文件一致性检查（' + order.length + ' 个 chunk）---');
     for (const name of order) {
       const same = sources[name] === current[name];
-      console.log(`  ${same ? '✓' : '✗'} src/chunks/${name}.js 与 index.html 中的副本一致`);
+      console.log(`  ${same ? '✓' : '✗'} src/chunks/${name}.js 与 index.source.html 中的副本一致`);
       if (!same) {
         fail++;
         const a = sources[name].split('\n');
@@ -127,7 +127,7 @@ function main() {
   }
 
   if (regenerated === rawInner) {
-    console.log('无需改动：src/chunks 与 index.html 已逐字节一致。');
+    console.log('无需改动：src/chunks 与 index.source.html 已逐字节一致。');
     return;
   }
 

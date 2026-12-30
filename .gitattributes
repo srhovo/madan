@@ -1,0 +1,3 @@
+# 默认折叠可重复生成的用户页，评审优先看可读版和模块源。
+/index.html linguist-generated=true
+/index.source.html linguist-generated=false

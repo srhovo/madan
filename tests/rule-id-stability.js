@@ -24,7 +24,7 @@
 const fs = require('fs');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const path = require('path');
-const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.source.html'), 'utf8');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 let fail = 0;

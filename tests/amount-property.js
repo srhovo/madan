@@ -15,7 +15,7 @@
  * 随机种子固定，失败可复现（同种子 → 同输入序列）。
  * 每组性质都配反向验证：把对应实现改坏，断言必须变红。
  *
- * 用法：node tests/amount-property.js [index.html]
+ * 用法：node tests/amount-property.js [index.source.html]
  * 退出码：0 全通过 / 1 有失败
  */
 const fs = require('fs');
@@ -23,7 +23,7 @@ const path = require('path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const { ANCHORS: A } = require('./_anchors.js');
 
-const HTML_PATH = process.argv[2] || path.join(__dirname, '..', 'index.html');
+const HTML_PATH = process.argv[2] || path.join(__dirname, '..', 'index.source.html');
 const BASE_HTML = fs.readFileSync(HTML_PATH, 'utf8');
 
 let pass = 0;

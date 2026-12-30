@@ -16,7 +16,7 @@
  * 体检通过才跑后续测试；不通过就明确报「锚点失效：<名字>」，而不是让后续测试莫名其妙地红。
  *
  * 用法：
- *   node tests/_anchors.js [index.html]       # 体检；0 全命中 / 1 有问题
+ *   node tests/_anchors.js [index.source.html]       # 体检；0 全命中 / 1 有问题
  */
 const fs = require('fs');
 const path = require('path');
@@ -175,7 +175,7 @@ function verify(html) {
 module.exports = { ANCHORS, verify, countOccurrences };
 
 if (require.main === module) {
-  const htmlPath = process.argv[2] || path.join(__dirname, '..', 'index.html');
+  const htmlPath = process.argv[2] || path.join(__dirname, '..', 'index.source.html');
   let html = '';
   try {
     html = fs.readFileSync(htmlPath, 'utf8');

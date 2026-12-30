@@ -4,7 +4,7 @@ Thumbs.db
 *.swp
 *~
 
-# Node / build artifacts（本项目无构建，但保留以防万一）
+# Node / build artifacts（index.html 与 index.source.html 必须同时纳入版本控制）
 node_modules/
 *.log
 
@@ -28,14 +28,14 @@ index_AI自动化测试摘要.txt
 # 本地验证用的临时解包目录
 _verify_pkg/
 
-# 发版快照目录：tools/release.sh 在改写文件前把 index.html / version.json /
+# 发版快照目录：tools/release.sh 在改写文件前把 index.source.html / index.html / version.json /
 # CHANGELOG.md 备份到这里，失败时整体回滚；成功时自动清理。
 # 仅失败时保留（取证用），不该进仓库。
 .release-backup/
 
 # 注意：src/ 与 tools/ 必须留在仓库（A4 起）
 # src/chunks/ 是懒加载 Feature 的唯一可读源码，tools/ 负责把源码生成为
-# index.html 里的内联字符串。它们不是「构建产物」，而是源头。
+# index.source.html 里的内联字符串。它们不是「构建产物」，而是源头。
 
 # package-lock.json 必须进仓库（CI 用 npm ci 依赖它做可复现安装）
 

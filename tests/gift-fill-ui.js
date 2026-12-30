@@ -33,7 +33,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const HTML = fs.readFileSync(path.join(ROOT, 'index.source.html'), 'utf8');
 
 let passed = 0;
 const failures = [];
@@ -241,7 +241,7 @@ const BROWSERS = [process.env.CHROME_PATH, chromium.executablePath(), '/usr/bin/
           const page = await browser.newPage({ viewport: { width: W, height: 844 } });
           const pageErrors = [];
           page.on('pageerror', e => pageErrors.push(e.message));
-          await page.goto('file://' + path.join(ROOT, 'index.html'));
+          await page.goto('file://' + path.join(ROOT, 'index.source.html'));
           await page.waitForTimeout(2400);
           ok(`${W}px：页面无脚本错误`, pageErrors.length === 0, pageErrors.join(' | '));
 
@@ -350,7 +350,7 @@ const BROWSERS = [process.env.CHROME_PATH, chromium.executablePath(), '/usr/bin/
           const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
           const pageErrors = [];
           page.on('pageerror', e => pageErrors.push(e.message));
-          await page.goto('file://' + path.join(ROOT, 'index.html'));
+          await page.goto('file://' + path.join(ROOT, 'index.source.html'));
           await page.waitForTimeout(2400);
           await page.evaluate(() => {
             window.orderCalculator.switchMode(2);

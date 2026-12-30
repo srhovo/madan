@@ -125,6 +125,12 @@
 
 网页热更新会同步开单功能。桌面图标、应用名称和启动图随 APK 安装更新。浏览器和应用各自保存数据，换端时请导出再导入。
 
+## 维护与用户版
+
+维护人和 AI 请从 [完整可读版](index.source.html) 和 [工程约定](AGENTS.md) 开始。每次更新都保留完整可读版与原有模块源，运行 `npm run build` 生成根 `index.html`。网页、安卓 OTA 和艾可秀使用同一份精简的单文件页面。**不要手改生成版，也不要把生成版回写为源码。**
+
+构建只精简 JavaScript 的注释和多余空白。四段内联脚本与各懒加载模块做语法树对照，HTML 和 CSS 保持原文。界面尺寸、交互、金额、数据存储与离线能力都要对照验收。压缩页面体积和服务器提供的 gzip / Brotli 传输压缩可叠加使用。已有 APK 通过网络下载新网页后仍可离线使用，原生应用版本与网页版本各自管理。
+
 ## 技术操作与设计要点
 
 ### 单文件架构
@@ -204,9 +210,11 @@
 
 ```
 .
-├── index.html          # 完整单页应用（HTML + CSS + JS，单文件自包含交付）
+├── index.source.html   # 完整可读应用，维护和调试从这里开始
+├── index.html          # 自动生成的用户版，保留既有访问路径
+├── AGENTS.md           # 维护、同源对照与发布约定
 ├── update-checker.js   # OTA 热更新检测 / 下载 / 替换
-│                       # ⚠️ 8.3.30 起其内容已【内联】进 index.html，本文件保留为源文件
+│                       # ⚠️ 8.3.30 起其内容已【内联】进 index.source.html，本文件保留为源文件
 │                       #    改完请运行 node tools/sync-root-scripts.js 同步内联副本
 ├── analytics.js        # 匿名使用统计（纯 Web API，失败静默降级）
 │                       # ⚠️ 同上：本文件是源文件，改动后须同步内联副本
@@ -214,8 +222,9 @@
 ├── src/engines/        # 结算引擎源码，按原位置拼回同一脚本
 ├── src/chunks/         # 懒加载 chunk 的【源文件】（8.3.34 起为唯一可读之处，A4）
 │   ├── dataPortability.js                             # 数据备份/导入 Feature（约 1118 行）
+│   ├── peiPeiRoster.js                               # 陪陪名单
 │   └── durationCalculator.js                          # 时长计算器 Feature
-│                       # ⚠️ index.html 里的 __INLINE_CHUNKS_RAW__ 由本目录生成，
+│                       # ⚠️ index.source.html 里的 __INLINE_CHUNKS_RAW__ 由本目录生成，
 │                       #    改完请运行 node tools/build-inline-chunks.js
 ├── test-engine.js      # 引擎单元测试（Node 隔离运行，L3 核心回归，126 项）
 ├── tests/              # 全链路测试资产
@@ -243,12 +252,13 @@
 │   ├── fee-negative.py         # 百分比/卡费计价变异反向验证
 │   └── run-all.sh                                     # 统一测试入口（全部防线一次跑完）
 ├── tools/             # 开发工具（非运行时依赖，不参与 index.html）
-│   ├── sync-pinyin.js          # src/pinyin.txt → index.html
-│   ├── sync-settlement.js      # src/engines/ProjectSettlementEngine.js → index.html
+│   ├── build-page.cjs           # index.source.html → index.html
+│   ├── sync-pinyin.js          # src/pinyin.txt → index.source.html
+│   ├── sync-settlement.js      # src/engines/ProjectSettlementEngine.js → index.source.html
 │   ├── set-version.js                                 # 版本号落点改写器（发版用）
 │   ├── release.sh                                     # 一键发布（改版本号→打包→写清单→跑防线）
 │   ├── build-inline-chunks.js                         # src/chunks/*.js → __INLINE_CHUNKS_RAW__
-│   ├── sync-root-scripts.js                           # update-checker/analytics → index.html 内联副本
+│   ├── sync-root-scripts.js                           # update-checker/analytics → index.source.html 内联副本
 │   └── css-diff-check.js                              # CSS 改动等价性验证（真实 Chromium 计算样式比对）
 ├── version.json        # OTA 更新清单（version / url / checksum）
 ├── madan-<版本>.zip    # OTA 更新包，Pages 直出，不可从仓库删除
@@ -272,6 +282,9 @@
 ```bash
 npm ci
 npx playwright install chromium     # 已配置 CHROME_PATH 时可跳过这一步
+npm run build                      # 同步维护源之后生成用户版
+npm run build:check                # 只校验，不修改文件
+npm run test:equivalence           # 同一版本 42 组布局和像素对照
 npm run test:ui                    # 开单、名单、管理、区间候选与播放器
 npm run test:release               # 存储、备份、断网和多标签页
 
@@ -284,8 +297,9 @@ bash tests/run-all.sh --fast       # 日常提交：跳过变异测试
 bash tests/run-all.sh --fast --require-package   # CI / 发版：缺包即判失败
 
 # 一键发布（A1，8.3.36）
-bash tools/release.sh 8.3.37 --notes @notes.txt --theme "主题"   # 正式
-bash tools/release.sh 8.3.37 --notes @notes.txt --dry-run        # 演练（不写盘）
+NEXT="$(node tools/next-version.js)"   # 另核对远端和线上清单，避免版本冲突
+bash tools/release.sh "$NEXT" --notes @notes.txt --dry-run
+bash tools/release.sh "$NEXT" --notes @notes.txt --theme "主题"
 bash tests/release-selftest.sh     # 负向自检：验证 release.sh 真的拦得住、真的回滚
 
 # 也可单独运行
@@ -297,7 +311,7 @@ node test-engine.js index.html                # 版本号自动从 APP_VERSION �
 python3 tests/mutate-chain.py      # 变异测试：验证断言不是「假的绿」
 node tests/percent-card.js index.html         # 百分比加价与礼物卡费
 node tests/fee-compare.cjs /path/to/previous.html index.html
-python3 tests/fee-negative.py index.html
+python3 tests/fee-negative.py index.source.html
 CHROME_PATH=/path/to/chromium node tests/percent-card-touch.cjs index.html
 
 # 发布专项（run-all.sh 已含前两者）
@@ -341,16 +355,16 @@ node tools/css-diff-check.js <改动前.html> <改动后.html>
 > 输出会明确声明测试范围 —— 它只覆盖被测视口/属性，不含交互态与 JS 行为。
 
 > **改了 `update-checker.js` / `analytics.js` 之后**：这两个文件的内容已被内联进
-> `index.html`（见「项目结构」中的 ⚠️ 说明），**必须同步更新 `index.html` 里的内联副本**，
+> `index.source.html`（见「项目结构」中的 ⚠️ 说明），**必须同步更新 `index.source.html` 里的内联副本**，
 > 否则打包出去的仍是旧逻辑。跑 `node tools/sync-root-scripts.js` 同步，
 > `--check` 可校验是否一致（已纳入 `run-all.sh`）。
 
-> **改了 `src/chunks/*.js` 之后**：这两个懒加载 Feature 的源码在 `index.html` 里以
+> **改了 `src/chunks/*.js` 之后**：这些懒加载 Feature 的源码在 `index.source.html` 里以
 > JSON 转义后的单行字符串（`__INLINE_CHUNKS_RAW__`）存在，编辑器无法索引 ——
 > 所以**日常维护请改 `src/chunks/` 下的源文件**，再运行
 > `node tools/build-inline-chunks.js` 重新生成字符串。
 > `--check` 模式可校验两者是否一致（已纳入 `run-all.sh`）。
-> 注意：`index.html` 里那行字符串**不要手改**，手改会被下次生成覆盖。
+> 注意：`index.source.html` 里那行字符串**不要手改**，手改会被下次生成覆盖。
 
 > **关于 `test-engine.js` 的版本参数**：它的第二个参数是**期望版本号**，省略时会
 > 自动从 `index.html` 的 `APP_VERSION` 提取。
@@ -384,18 +398,18 @@ node tools/css-diff-check.js <改动前.html> <改动后.html>
 | **DOM / 组合** | `tests/dom-full.js`、`tests/combo.js` | 模块间联动是否断裂 | 集成错 |
 | **全链路** | `tests/码单器8.3_AI可运行全链路测试脚本_8.3架构版.py` | 静态结构 / 语法 / 素材提取 / 边界行为 | 架构漂移 |
 
-> `tests/mutate-chain.py` 不测产品，它测**测试本身**：向 `index.html` 注入 9 条真实历史缺陷，
+> `tests/mutate-chain.py` 不测产品，它测**测试本身**：向 `index.source.html` 注入 9 条真实历史缺陷，
 > 验证 `project-chain.js` 能逐条抓住，并交叉确认 `combo.js` 不再是加价链路的盲区。
 > **抓不住的断言就是「假的绿」**。
 > 初版曾出现 114/114 全绿、捕捉率却只有 1/9 的情况——大量断言因函数签名写错而恒真。
 
 ## 版本
 
-当前版本：`8.4.62`
+当前版本：`8.4.63`
 
 版本规则：第三位用于内部修订；第二位在整体达到预期、无已知阻断并确认可交付后晋升。
 
-版本号的**参与代码**落点只有 2 处（`index.html` 的 `<title>` 与 `APP_VERSION`），
+版本号的**参与代码**落点只有 2 处（`index.source.html` 的 `<title>` 与 `APP_VERSION`），
 跟随项包括 `package.json`、`package-lock.json` 的顶层与根包版本，以及本文件的「当前版本」。依赖版本独立管理。
 发版时由 `tools/set-version.js` 一并同步，**不要手改**：
 
@@ -404,7 +418,7 @@ node tools/set-version.js --check           # 校验各落点是否一致（含 
 node tools/set-version.js --to 8.3.37       # 同步改写全部落点
 ```
 
-> `index.html` 里另有 160+ 处 `8.3.x` 字样，全部是变更考古注释（记录「这个功能为什么长这样」），
+> `index.source.html` 里另有 160+ 处 `8.3.x` 字样，全部是变更考古注释（记录「这个功能为什么长这样」），
 > **必须原样保留**，任何批量替换都会毁掉它们。所以版本号只能走 `set-version.js`，
 > 它会拒绝在「出现白名单之外的版本号字面量」时写入。
 

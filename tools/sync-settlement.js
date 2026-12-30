@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const root = path.join(__dirname, '..');
-const target = path.join(root, 'index.html');
+const target = path.join(root, 'index.source.html');
 const source = path.join(root, 'src/engines/ProjectSettlementEngine.js');
 
 function uniqueOffset(html, marker) {

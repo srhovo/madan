@@ -20,7 +20,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.join(__dirname, '..');
-const HTML = path.join(ROOT, 'index.html');
+const HTML = path.join(ROOT, 'index.source.html');
 
 // 从 index.html 主脚本中抠出 PriceRuleEngine 与 PriceRuleConflictEngine
 // （与 test-engine.js 同一套做法：抠类定义，在 vm 里跑，不碰 DOM）
