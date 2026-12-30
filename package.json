@@ -1,6 +1,6 @@
 {
   "name": "madan",
-  "version": "8.4.62-test.1",
+  "version": "8.4.62",
   "private": true,
   "description": "码单器，单文件网页和安卓离线版。依赖仅用于开发与测试。",
   "comment": "依赖请用 npm ci（有 lock 文件，逐字节可复现）。禁止用 npm install <包> --no-save —— 本项目亲历过它静默删掉 39 个包的事故。",
