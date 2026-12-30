@@ -87,7 +87,8 @@ setTimeout(() => {
 
   console.log('\n--- 断言 ---');
   const verLine = logs.find((l) => /启动正常/.test(l)) || '';
-  const got = (verLine.match(/当前版本\s*([\d.]+)/) || [])[1];
+  // 测试包的 -test.N 也是版本号的一部分。必须整段匹配，避免截断或把测试包当成正式包。
+  const got = (verLine.match(/当前版本\s*(\d+\.\d+\.\d+(?:-test\.\d+)?)\s+启动正常/) || [])[1];
 
   ck(`A1 包内 index.html 的版本号 = ${VER}`, got === VER, `实际 "${got}"`);
   ck('A2 notifyAppReady 被调用（原生层不会误判包不健康）', readyCalled);
