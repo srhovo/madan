@@ -358,7 +358,7 @@ ITEMS=80 LIBRARIES=3 TEST_BROWSER=webkit node tests/startup.cjs /path/to/previou
 | nickname | 三种锁定字段的空值、数字、旧存储、Cookie 兜底及备份 |
 | namepure | 姓名纯逻辑，默认用独立的顺序查找实现作为对照 |
 | pinyin | 从源表生成内联表，核对每个码位的全拼、首字母和空位。跨版本脚本还会比对旧版 |
-| startup | 首屏布局和即时输入、空闲任务中断、启动工作量、失败回滚、重试与迁移 |
+| startup | 首屏布局、首笔预览、快速连打与输入法、空闲任务中断、启动工作量、失败回滚、重试与迁移 |
 | priceindex | 查价、切库、来源、可变对象、搜索缓存和工作量。无基线时做同版回归 |
 | workload | 短查询、价格变化与候选一致性、归一化次数、拼音复用、历史分页、加价、复制重试、清空及回填 |
 | workloadimport | 旧备份、首次或后续拒写时的回滚、重试与撤销 |

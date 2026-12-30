@@ -19570,6 +19570,7 @@ class PriceMemoryFeature extends FeatureBase {
  this._eventScope = new FeatureEventScope();
  this._floatingInitTimer = null;
  this._floatingRun = null;
+ this._lastAmountInput = null;
  }
 
  get el() { return this.app.el; }
@@ -19628,8 +19629,19 @@ class PriceMemoryFeature extends FeatureBase {
    if (!event.target?.closest?.('#primaryFieldsContainer')) return;
    window.clearTimeout(this._previewTimer);
    if (event.isComposing) return;
-   if (!this.orderFlow.getGenerationReadiness().ready) this.orderFlow.resetResults();
-   this._previewTimer = window.setTimeout(() => this.orderFlow.syncGenerationReadiness(), event.type === 'input' ? 55 : 0);
+   const ready = this.orderFlow.getGenerationReadiness().ready;
+   if (!ready) this.orderFlow.resetResults();
+   // 手填的首笔有效金额等本轮表单事件处理完即可预览，连打数字仍合并计算。
+   // 礼物、加价和自动回填要等联动更新，保留原来的等待时间。
+   const quietMs = 55;
+   let delay = event.type === 'input' ? quietMs : 0;
+   if (event.type === 'input' && event.target === this.el.inputs.totalPrice &&
+       this.app.currentMode === 1 && !this.el.inputs.surcharge?.value && !this.app.autoPriceFeature?.syncing) {
+     const now = performance.now();
+     if (ready && (this._lastAmountInput === null || now - this._lastAmountInput >= quietMs)) delay = 0;
+     this._lastAmountInput = ready ? now : null;
+   }
+   this._previewTimer = window.setTimeout(() => this.orderFlow.syncGenerationReadiness(), delay);
  };
  ['input','change','focusout','compositionend'].forEach(type => this._eventScope.on(document,type,schedulePreview,{passive:true}));
  this.orderFlow.syncGenerationReadiness();
@@ -19650,6 +19662,7 @@ class PriceMemoryFeature extends FeatureBase {
  if (this._barFrame) window.cancelAnimationFrame(this._barFrame);
  this._barFrame = 0;
  window.clearTimeout(this._previewTimer);
+ this._lastAmountInput = null;
  this._floatingInitTimer = null;
  this._floatingRun = null;
  this._eventScope.clear();

@@ -7,6 +7,75 @@ const item = (serviceType, price, settleType, aliases = []) => ({
   serviceType, unitPrice:price, settleType, aliases, createdAt:1, lastUsed:3, updatedAt:3
 });
 
+// 控制输入间隔和待执行的预览任务，不用机器快慢作断言。
+function checkAmountPreview(app) {
+  const field=app.el.inputs.totalPrice, w=field.ownerDocument.defaultView;
+  const total=()=>w.document.getElementById('dockTotal').textContent;
+  const ui=app.appInteractionFeature;
+  const history=copy(app.history);
+  const {setTimeout,clearTimeout}=w, now=w.performance.now;
+  let time=0, nextId=0;
+  const pending=new Map();
+  w.performance.now=()=>time;
+  w.setTimeout=(fn,delay)=>{pending.set(--nextId,{fn,delay});return nextId};
+  w.clearTimeout=id=>{if(!pending.delete(id))clearTimeout.call(w,id)};
+  const edit=(v,composing=false)=>{
+    field.value=v;
+    field.dispatchEvent(new w.InputEvent('input',{bubbles:true,isComposing:composing}));
+    return ui._previewTimer;
+  };
+  const run=(delay,expected)=>{
+    const id=ui._previewTimer, job=pending.get(id);
+    assert.equal(job?.delay,delay,'总价预览的调度时机');
+    pending.delete(id);
+    time+=delay;
+    job.fn();
+    assert.equal(total(),expected);
+  };
+  try {
+    edit('1');
+    assert.equal(total(),'—','表单事件内不应同步计算');
+    run(0,'1');
+    time+=12;
+    const previous=edit('12');
+    time+=10;
+    edit('120');
+    assert.ok(!pending.has(previous),'快速连打须取消旧预览');
+    run(55,'120');
+    time+=80;
+    const first=edit('121');
+    edit('',true);
+    assert.ok(!pending.has(first),'输入法组字时不应提交中间值');
+    field.value='150';
+    field.dispatchEvent(new w.CompositionEvent('compositionend',{bubbles:true}));
+    run(0,'150');
+    edit('');
+    assert.equal(total(),'—','清空应立即去掉旧金额');
+    edit('99');
+    run(0,'99');
+    const checkLinked=()=>{
+      time+=100;
+      assert.equal(pending.get(edit('100'))?.delay,55,'联动计价仍需等表单更新');
+    };
+    app.autoPriceFeature.syncing=true;
+    checkLinked();
+    app.autoPriceFeature.syncing=false;
+    app.el.inputs.surcharge.value='10';
+    checkLinked();
+    app.el.inputs.surcharge.value='';
+    app.currentMode=2;
+    checkLinked();
+    app.currentMode=1;
+    const last=edit('999');
+    ui.unbindEvents();
+    assert.ok(!pending.has(last),'解绑不得遗留预览');
+    assert.deepEqual(copy(app.history),history,'金额预览不得写入历史');
+  } finally {
+    Object.assign(w,{setTimeout,clearTimeout});
+    w.performance.now=now;
+  }
+}
+
 async function main() {
   const seed = await start(html);
   const store = seed.priceLibraryStore;
@@ -166,7 +235,8 @@ async function main() {
   assert.ok(repaired.ok && repaired.status.duplicateCount>0);
   assert.equal(repaired.data.libraries[1].items.length,main.items.length);
   assert.deepEqual(copy(db.loadOrMigrate().data),copy(repaired.data));
+  checkAmountPreview(seed);
   assert.deepEqual(errors,[]);
-  console.log('PASS 首屏输入、布局与锁定、空闲预热中断、主库/兼容副本失败回滚、旧版迁移与去重');
+  console.log('PASS 首笔金额与连续输入、布局与锁定、空闲预热中断、主库/兼容副本失败回滚、旧版迁移与去重');
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(close);
